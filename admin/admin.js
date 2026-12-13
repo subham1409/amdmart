@@ -23,6 +23,7 @@ async function loadPerson(id) {
   try { Object.assign(u, (await get(ref(db, `users/${id}`))).val() || {}); } catch (e) { u.err = e.message; }
   try { u.email = (await get(ref(db, `userPrivate/${id}/email`))).val(); } catch (_) {}
   try { u.phone = (await get(ref(db, `userPrivate/${id}/phone`))).val(); } catch (_) {}
+  try { u.loc = (await get(ref(db, `userPrivate/${id}/location`))).val(); } catch (_) {}
   person[id] = u; draw();
 }
 function userOf(id) {
@@ -85,6 +86,7 @@ function start() {
     await Promise.all(users.map(async (u) => {
       try { u.email = (await get(ref(db, `userPrivate/${u.id}/email`))).val(); } catch (_) {}
       try { u.phone = (await get(ref(db, `userPrivate/${u.id}/phone`))).val(); } catch (_) {}
+      try { u.loc = (await get(ref(db, `userPrivate/${u.id}/location`))).val(); } catch (_) {}
     }));
     D.users = users; draw();
   });
@@ -94,46 +96,106 @@ function start() {
 const SITE_FEE = 10;
 const sellerOf = (p) => (p.sellerPrice != null ? Number(p.sellerPrice) : p.price != null ? Math.round(Number(p.price) / (1 + SITE_FEE / 100)) : null);
 const money = (n) => "₹" + (Math.round(Number(n) * 100) / 100).toLocaleString("en-IN");
-// The three prices of a request: what seller gets, website (listed) price, and what the buyer pays (after coupon).
+/* ---------- delivery estimate (same rule as the storefront: Uber Parcel, min ₹50, ₹10.50/km over 4 km) ---------- */
+const AREAS = [
+  ["Vaishnodevi", 23.107, 72.541], ["Chandkheda", 23.106, 72.585], ["Gota", 23.0975, 72.5495],
+  ["Vastrapur", 23.0396, 72.5285], ["Navrangpura", 23.0366, 72.5624], ["Satellite", 23.0286, 72.5156],
+  ["Bopal", 23.0334, 72.466], ["South Bopal", 23.0245, 72.462], ["Thaltej", 23.0509, 72.5106],
+  ["SG Highway", 23.031, 72.507], ["Naranpura", 23.0565, 72.556], ["Maninagar", 22.9968, 72.603],
+  ["Bodakdev", 23.04, 72.51], ["Prahlad Nagar", 23.013, 72.509], ["Ambawadi", 23.028, 72.55],
+  ["Paldi", 23.0105, 72.56], ["Ellisbridge", 23.0225, 72.56], ["Memnagar", 23.048, 72.537],
+  ["Drive In Road", 23.044, 72.53], ["Ghatlodia", 23.067, 72.55], ["Ranip", 23.085, 72.565],
+  ["Vadaj", 23.072, 72.56], ["Sabarmati", 23.075, 72.58], ["Shahibaug", 23.054, 72.589],
+  ["Sola", 23.078, 72.51], ["Science City", 23.075, 72.49], ["Motera", 23.1, 72.597],
+  ["Naroda", 23.068, 72.654], ["Nikol", 23.043, 72.668], ["Vastral", 22.993, 72.656],
+  ["Isanpur", 22.977, 72.596], ["Ghuma", 23.003, 72.485], ["Sarkhej", 22.989, 72.493], ["Iscon", 23.0302, 72.5073]
+].map(([name, lat, lng]) => ({ name, lat, lng }));
+const toRad = (d) => (d * Math.PI) / 180;
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000, dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+const validCoords = (lat, lng) => typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+const deliveryFee = (km) => (km <= 4 ? 50 : Math.max(50, Math.round(10.5 * km + 1e-9)));
+function sellerPoint(p) {
+  if (validCoords(p.lat, p.lng)) return { lat: p.lat, lng: p.lng };
+  const a = AREAS.find((x) => x.name === (p.area || p.location));
+  return a ? { lat: a.lat, lng: a.lng } : null;
+}
+// Returns { km, fee } or null when the buyer's saved location or the seller's area isn't known.
+function deliveryEst(buyer, p) {
+  const sp = sellerPoint(p || {}), l = buyer && buyer.loc;
+  if (!sp || !l || !validCoords(l.lat, l.lng)) return null;
+  const km = Math.round(haversine(sp.lat, sp.lng, l.lat, l.lng) / 100) / 10;
+  return { km, fee: deliveryFee(km) };
+}
+
+// The prices of an order: what seller gets, website (listed) price, what the buyer pays after coupon, and the final with delivery.
 function reqPrices(r, p) {
   const web = Number(r.listedPrice ?? p.price);
   const buyer = r.couponCode && r.finalPrice != null ? Number(r.finalPrice) : web;
   // seller price = what the seller typed when listing. Saved as sellerPrice once admin changes the listed price; until then products.price is still the seller's own price.
   const sv = sellerOf(p), seller = sv != null && !isNaN(sv) ? sv : null, est = p.sellerPrice == null;
-  return { web: isNaN(web) ? null : web, buyer: isNaN(buyer) ? null : buyer, seller, est };
+  const del = deliveryEst(userOf(r.buyerId), p), b = isNaN(buyer) ? null : buyer;
+  return { web: isNaN(web) ? null : web, buyer: b, seller, est, del, final: b != null && del ? b + del.fee : null };
 }
 
 function draw() {
   $("#stats").innerHTML = ["products", "requests", "users", "categories"]
-    .map((k) => `<div><b>${D[k].length}</b>${k}</div>`).join("");
+    .map((k) => `<div><b>${D[k].length}</b>${k === "requests" ? "orders" : k}</div>`).join("");
   const name = (id) => nameOf(id);
   const waiting = D.requests.filter((r) => (r.adminStatus || "pending") === "pending" && r.status !== "cancelled").length;
-  const rt = document.querySelector('.tabs [data-t="requests"]'); if (rt) rt.textContent = waiting ? `Requests (${waiting} new)` : "Requests";
+  const rt = document.querySelector('.tabs [data-t="requests"]'); if (rt) rt.textContent = waiting ? `Orders (${waiting} new)` : "Orders";
   let h = "";
   if (tab === "products") {
     h = `<table><tr><th>Title</th><th>Price</th><th>Category</th><th>Seller</th><th>Status</th><th>Verified</th><th></th></tr>${D.products.map((p) =>
       `<tr><td>${esc(p.title)}</td><td>₹${p.price}${p.originalPrice && p.originalPrice !== p.price ? `<br><small>MRP ₹${p.originalPrice}</small>` : ""}</td><td>${esc((D.categories.find((c) => c.id === p.category) || {}).name || p.category)}</td><td>${esc(name(p.sellerId))}</td><td><span class="tag">${p.status}</span></td>
       <td>${p.verified ? "✔" : "—"}</td><td><button class="edit" data-editp="${p.id}">Edit</button><button data-ver="${p.id}" data-val="${!p.verified}">${p.verified ? "Unverify" : "Verify"}</button><button class="red" data-delp="${p.id}">Delete</button></td></tr>`).join("")}</table>`;
   } else if (tab === "requests") {
-    const who = (id, fallback, role, product) => {
-      const u = userOf(id);
+    // One person's block: name, phone, address (saved area), plus the WhatsApp button
+    const who = (id, fallback, role, product, extraArea) => {
+      const u = userOf(id), l = u.loc || {};
+      const area = extraArea || l.area;
+      const map = validCoords(l.lat, l.lng) ? ` <a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener noreferrer">📍 map</a>` : "";
       return `<b>${esc(nameOf(id, fallback))}</b><br>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : '<span class="tag">No number</span>'}`
-        + (u.email ? `<br><small>${esc(u.email)}</small>` : "") + (u.college ? `<br><small>${esc(u.college)}</small>` : "")
+        + `<br><small>${area ? "📍 " + esc(area) : "Address not saved"}${extraArea ? "" : map}</small>`
+        + (u.college ? `<br><small>${esc(u.college)}</small>` : "") + (u.email ? `<br><small>${esc(u.email)}</small>` : "")
         + (role ? `<br>${waButton(u.phone, role, product)}` : "");
     };
     const adminSt = { pending: "Pending", approved: "Verified", rejected: "Rejected" };
     const reqs = [...D.requests].sort((a, b) => b.createdAt - a.createdAt);
-    h = `<table><tr><th>Product</th><th>Buyer</th><th>Seller</th><th>Status</th><th>Date</th><th></th></tr>${reqs.map((r) => {
+    h = `<div class="orders">${reqs.map((r) => {
       const p = D.products.find((x) => x.id === r.productId) || {};
       const a = r.adminStatus || "pending";
       const pr = reqPrices(r, p), deal = D.deals.find((d) => d.id === r.id);
-      const prices = `<div class="prices"><span><em>Seller price</em><b>${pr.seller != null ? money(pr.seller) + (pr.est ? " <small>(est.)</small>" : "") : "not set"}</b></span><span><em>Website price</em><b>${pr.web != null ? money(pr.web) : "—"}</b></span><span><em>Buyer pays</em><b class="buy">${pr.buyer != null ? money(pr.buyer) : "—"}</b></span></div>`;
-      return `<tr><td><b>${esc(r.productTitle)}</b>${prices}${r.couponCode ? `<small>🎟 Coupon <b>${esc(r.couponCode)}</b> (${r.couponType === "flat" ? "₹" + esc(r.couponValue) : esc(r.couponValue) + "%"} off, −₹${esc(r.couponDiscount)})</small>` : ""}${p.area || p.location ? `<br><small>${esc(p.area || p.location)}</small>` : ""}${r.message ? `<br><small>“${esc(r.message)}”</small>` : ""}</td>
-      <td>${who(r.buyerId, r.buyerName, "buyer", r.productTitle || p.title)}</td><td>${who(r.sellerId, undefined, "seller", r.productTitle || p.title)}</td>
-      <td><span class="tag">${r.status === "cancelled" ? "Cancelled by buyer" : adminSt[a] || a}</span>${deal ? `<br><span class="tag ok">Deal done ✔</span>` : ""}</td>
-      <td>${new Date(r.createdAt).toLocaleString()}</td>
-      <td><button data-areq="${r.id}" data-ast="approved" ${a === "approved" ? "disabled" : ""}>Verify</button><button class="red" data-areq="${r.id}" data-ast="rejected" ${a === "rejected" ? "disabled" : ""}>Reject</button><button class="done" data-deal="${r.id}" ${deal ? "disabled" : ""}>${deal ? "Deal done ✔" : "Deal done"}</button><button class="gray" data-delr="${r.id}">Delete</button></td></tr>`;
-    }).join("") || '<tr><td colspan="6">No requests yet.</td></tr>'}</table>`;
+      const sellerArea = p.area || p.location || "";
+      const img = p.thumb ? `<img class="o-img" src="${esc(p.thumb)}" alt="${esc(r.productTitle || p.title || "")}">` : '<div class="o-img o-noimg">No image</div>';
+      const delRow = pr.del
+        ? `<span><em>Delivery (Uber Parcel, ~${pr.del.km} km)</em><b>${money(pr.del.fee)}</b></span>`
+        : `<span><em>Delivery (Uber Parcel)</em><b>can't estimate</b></span>`;
+      const prices = `<div class="prices">
+        <span><em>Seller's price (entered while listing)</em><b>${pr.seller != null ? money(pr.seller) + (pr.est ? " <small>(est.)</small>" : "") : "not set"}</b></span>
+        <span><em>AMD Mart price (website)</em><b>${pr.web != null ? money(pr.web) : "—"}</b></span>
+        ${r.couponCode ? `<span><em>Coupon ${esc(r.couponCode)} (${r.couponType === "flat" ? "₹" + esc(r.couponValue) : esc(r.couponValue) + "%"} off)</em><b>−${money(r.couponDiscount)}</b></span>` : ""}
+        <span><em>Price after coupon${r.couponCode ? "" : " (no coupon)"}</em><b>${pr.buyer != null ? money(pr.buyer) : "—"}</b></span>
+        ${delRow}
+        <span class="fin"><em>Final price with delivery</em><b class="buy">${pr.final != null ? money(pr.final) : "—"}</b></span>
+        ${pr.buyer != null ? `<small>Free pickup instead of delivery: ${money(pr.buyer)}</small>` : ""}
+      </div>`;
+      return `<article class="order">
+        <div class="o-head"><div><b>${esc(r.productTitle || p.title || "Product")}</b>${sellerArea ? `<br><small>${esc(sellerArea)}</small>` : ""}</div>
+          <div><span class="tag">${r.status === "cancelled" ? "Cancelled by buyer" : adminSt[a] || a}</span>${deal ? ` <span class="tag ok">Deal done ✔</span>` : ""}<br><small>${new Date(r.createdAt).toLocaleString()}</small></div></div>
+        ${img}
+        ${r.message ? `<p class="o-msg"><small>“${esc(r.message)}”</small></p>` : ""}
+        <div class="o-people">
+          <div><h4>Buyer</h4>${who(r.buyerId, r.buyerName, "buyer", r.productTitle || p.title)}</div>
+          <div><h4>Seller</h4>${who(r.sellerId, undefined, "seller", r.productTitle || p.title, sellerArea)}</div>
+        </div>
+        ${prices}
+        <div class="o-acts"><button data-areq="${r.id}" data-ast="approved" ${a === "approved" ? "disabled" : ""}>Verify</button><button class="red" data-areq="${r.id}" data-ast="rejected" ${a === "rejected" ? "disabled" : ""}>Reject</button><button class="done" data-deal="${r.id}" ${deal ? "disabled" : ""}>${deal ? "Deal done ✔" : "Deal done"}</button><button class="gray" data-delr="${r.id}">Delete</button></div>
+      </article>`;
+    }).join("") || "<p>No orders yet.</p>"}</div>`;
   } else if (tab === "users") {
     h = `<table><tr><th>Name</th><th>Phone</th><th>Email</th><th>College</th><th>Joined</th></tr>${D.users.map((u) =>
       `<tr><td>${esc(u.name)}</td><td>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : "—"}</td><td>${esc(u.email || "")}</td><td>${esc(u.college || "")}</td><td>${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join("")}</table>`;
@@ -143,7 +205,7 @@ function draw() {
     h = `<table><tr><th>Date</th><th>Product</th><th>Buyer</th><th>Seller</th><th>Seller price</th><th>Website price</th><th>Coupon</th><th>Buyer paid</th><th>Income</th><th></th></tr>${D.deals.map((d) =>
       `<tr><td>${new Date(d.createdAt).toLocaleDateString()}</td><td><b>${esc(d.productTitle || "")}</b></td><td>${esc(d.buyerName || nameOf(d.buyerId))}</td><td>${esc(d.sellerName || nameOf(d.sellerId))}</td>
       <td>${money(d.sellerPrice)}</td><td>${money(d.listedPrice)}</td><td>${d.couponCode ? `<b>${esc(d.couponCode)}</b><br><small>−${money(d.couponDiscount)}</small>` : "—"}</td><td>${money(d.buyerPrice)}</td>
-      <td class="${cls(d.income)}">${money(d.income)}</td><td><button class="red" data-deld="${esc(d.id)}">Remove</button></td></tr>`).join("") || '<tr><td colspan="10">No completed deals yet. Press “Deal done” in the Requests tab.</td></tr>'}
+      <td class="${cls(d.income)}">${money(d.income)}</td><td><button class="red" data-deld="${esc(d.id)}">Remove</button></td></tr>`).join("") || '<tr><td colspan="10">No completed deals yet. Press “Deal done” in the Orders tab.</td></tr>'}
       <tfoot><tr><td colspan="4">Total (${D.deals.length} deal${D.deals.length === 1 ? "" : "s"})</td><td>${money(sum("sellerPrice"))}</td><td>${money(sum("listedPrice"))}</td><td></td><td>${money(sum("buyerPrice"))}</td><td class="${cls(sum("income"))}">${money(sum("income"))}</td><td></td></tr></tfoot></table>
       <p style="margin-top:14px;font-size:18px"><b>Total income: <span class="${cls(sum("income"))}">${money(sum("income"))}</span></b></p>`;
   } else if (tab === "coupons") {

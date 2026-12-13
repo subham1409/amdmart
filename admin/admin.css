@@ -63,3 +63,19 @@ td button.done{background:linear-gradient(135deg,#2e9e5b,#1d6f3f)}
 .tag.ok{background:#d9f3e3;color:#1d6f3f}
 tfoot td{font-weight:700;background:#f3f6f8;border-top:2px solid #d5dbe1}
 .pos{color:#1d6f3f;font-weight:700}.neg{color:#c2453b;font-weight:700}
+/* ===== Orders tab (cards) ===== */
+.orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.order{border:1px solid #e3e8ed;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:#fff}
+.o-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.o-head>div:last-child{text-align:right}
+.o-head small,.o-people small{color:#777}
+.o-img{width:100%;height:200px;object-fit:cover;border-radius:12px;background:#eef1f4;display:block}
+.o-noimg{display:flex;align-items:center;justify-content:center;color:#999;font-size:13px}
+.o-msg{margin:-4px 0 0}
+.o-people{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.o-people>div{background:#f3f6f8;border-radius:12px;padding:10px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.o-people h4{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--o);margin-bottom:4px}
+.order .prices{margin:0;padding:10px;border:1px dashed #cfd7de;border-radius:12px}
+.order .prices span.fin{border-top:1px solid #e3e8ed;padding-top:6px;margin-top:4px;font-size:15px}
+.order .prices small{color:#777;margin-top:2px}
+.o-acts{display:flex;flex-wrap:wrap;gap:6px}.o-acts button{padding:6px 12px;font-size:12px}
+@media(max-width:700px){.orders{grid-template-columns:1fr}}
