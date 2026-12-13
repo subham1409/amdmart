@@ -1046,37 +1046,3 @@ onUser(async (u) => {
 
 renderCartFab();
 $("#nav-cart").onclick = cartPage;
-
-/* ---------- logo: remove the white background in the browser (flood-fills only the white that touches the edges) ---------- */
-(function cleanLogo() {
-  const im = new Image(); im.crossOrigin = "anonymous";
-  im.onload = () => {
-    try {
-      const k = Math.min(1, 300 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
-      const c = document.createElement("canvas"); c.width = w; c.height = h;
-      const g = c.getContext("2d"); g.drawImage(im, 0, 0, w, h);
-      const d = g.getImageData(0, 0, w, h), px = d.data, seen = new Uint8Array(w * h), st = [];
-      const white = (i) => px[i * 4] > 228 && px[i * 4 + 1] > 228 && px[i * 4 + 2] > 228;
-      const push = (x, y) => { const i = y * w + x; if (!seen[i] && white(i)) { seen[i] = 1; st.push(i); } };
-      for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
-      for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
-      while (st.length) {
-        const i = st.pop(), x = i % w, y = (i / w) | 0;
-        if (x > 0) push(x - 1, y); if (x < w - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < h - 1) push(x, y + 1);
-      }
-      for (let i = 0; i < w * h; i++) if (seen[i]) px[i * 4 + 3] = 0;
-      // soften the edge: pale pixels touching the removed area become half see-through (no white halo)
-      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-        const i = y * w + x;
-        if (seen[i] || !(px[i * 4] > 190 && px[i * 4 + 1] > 190 && px[i * 4 + 2] > 190)) continue;
-        if (seen[i - 1] || seen[i + 1] || seen[i - w] || seen[i + w]) px[i * 4 + 3] = 110;
-      }
-      g.putImageData(d, 0, 0);
-      const url = c.toDataURL("image/png");
-      LOGO_URL = url;
-      document.querySelectorAll("img.amd-logo").forEach((e) => { e.src = url; });
-      document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach((e) => { e.href = url; });
-    } catch (_) { /* image host blocked pixel access: keep the normal logo */ }
-  };
-  im.src = LOGO_URL;
-})();
