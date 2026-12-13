@@ -221,6 +221,11 @@ export async function getLocationPref() {
   const s = await get(ref(db, `userPrivate/${uid()}/location`));
   return s.exists() ? s.val() : null;
 }
+// Seller's last pickup address (private to the seller), used to auto-fill the Sell form next time.
+export async function getPickupAddress() {
+  const s = await get(ref(db, `userPrivate/${uid()}/pickupAddress`));
+  return s.exists() ? s.val() : null;
+}
 
 /* ---------------- CATEGORIES ---------------- */
 export function listenCategories(cb) {
@@ -312,6 +317,16 @@ export async function addProduct(data, files = []) {
       landmark: String(data.landmark || "").trim().slice(0, 100)
     });
   } catch (e) { console.warn("Could not save the private pickup address (check database rules for productPrivate):", e.message); }
+  // remember it for the seller's next listing
+  try {
+    await set(ref(db, `userPrivate/${me}/pickupAddress`), {
+      area: String(data.area || "").slice(0, 100),
+      houseNo: String(data.houseNo || "").trim().slice(0, 100),
+      address: String(data.address || "").trim().slice(0, 400),
+      landmark: String(data.landmark || "").trim().slice(0, 100),
+      updatedAt: Date.now()
+    });
+  } catch (e) { console.warn("Could not remember the pickup address (check userPrivate/pickupAddress rules):", e.message); }
   return pid;
 }
 export async function getProductImages(pid) {
@@ -329,6 +344,7 @@ export async function deleteProduct(pid) {
   } catch (_) {}
   // photos first (their rule needs the product to still exist); never block the delete if that fails
   try { await remove(ref(db, `productImages/${pid}`)); } catch (_) {}
+  try { await remove(ref(db, `productPrivate/${pid}`)); } catch (_) {}
   await remove(ref(db, `products/${pid}`));
 }
 // Real-time product feed. opts: { category, sellerId }. Returns an unsubscribe function.

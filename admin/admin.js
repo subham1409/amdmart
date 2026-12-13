@@ -1,7 +1,7 @@
 // admin.js — admin UI. This is only a convenience layer: every action is enforced by
 // database.rules.json (admins/<uid> must exist), so editing this file grants nothing.
 import { db } from "../firebase.js";
-import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=13";
+import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=15";
 import { ref, onValue, remove, set, get, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const $ = (s) => document.querySelector(s);
@@ -328,7 +328,7 @@ document.addEventListener("click", run(async (e) => {
   else if (t.dataset.deld) { if (confirm("Remove this deal from income?")) await remove(ref(db, `deals/${t.dataset.deld}`)); }
   else if (t.id === "ed-cancel") $("#ed").close();
   else if (t.id === "ed-apply") applyCommission();
-  else if (t.dataset.delp) { if (confirm("Delete this product?")) await update(ref(db), { [`products/${t.dataset.delp}`]: null, [`productImages/${t.dataset.delp}`]: null }); }
+  else if (t.dataset.delp) { if (confirm("Delete this product?")) await update(ref(db), { [`products/${t.dataset.delp}`]: null, [`productImages/${t.dataset.delp}`]: null, [`productPrivate/${t.dataset.delp}`]: null }); }
   else if (t.dataset.areq) {
     const r = D.requests.find((x) => x.id === t.dataset.areq);
     if (r) await setAdminStatus(r.id, t.dataset.ast, r.buyerId, r.sellerId, r.productTitle);

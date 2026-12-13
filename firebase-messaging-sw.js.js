@@ -16,7 +16,7 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-const LOGO = "https://i.ibb.co/Wp2hbzVr/71232172-DA72-42-D3-B817-511-E00-B931-F1.jpg";
+const LOGO = "https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg";
 
 // Messages from the Firebase console ("Notification" messages) are shown automatically by the browser.
 // This handler only covers "data-only" messages (title / body / url sent as data).

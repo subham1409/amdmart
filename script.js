@@ -3,10 +3,10 @@ import { auth } from "./firebase.js";
 import {
   onUser, register, login, logout, isAdmin, getUser, listenCategories, listenProducts, getProduct,
   addProduct, getProductImages, markSold, deleteProduct, toggleFavourite, listenFavouriteIds, sendRequest,
-  setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref,
+  setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress,
   getMyPhone, savePhone, updateMyProfile, changeEmail, syncEmail, checkCoupon, normCoupon,
   googleSignIn, completeGoogleProfile, enablePush, listenPush
-} from "./amdmart-db.js?v=14";
+} from "./amdmart-db.js?v=15";
 import { areaDistance } from "./distances.js";
 
 const $ = (s) => document.querySelector(s);
@@ -570,12 +570,15 @@ function phoneDialog(onDone) {
 const CLOTH_CATS = ["shoes-clothes", "traditional"];   // categories that ask for male/female + size
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let LOGO_URL = "https://i.ibb.co/Wp2hbzVr/71232172-DA72-42-D3-B817-511-E00-B931-F1.jpg";
+let LOGO_URL = "https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg";
 async function postDialog() {
   if (!need()) return;
   if (!(await getMyPhone())) return phoneDialog(postDialog);
   const cats = S.cats.filter((c) => c.id !== "hot-deals");
   if (!cats.length) return toast("No categories yet — ask admin to set them up.");
+  let sv = null;   // last pickup address this seller used, so they don't type it again
+  try { sv = await getPickupAddress(); } catch (_) {}
+  const saved = !!(sv && (sv.address || sv.houseNo));
   open(`<div class="sell-h"><button class="sell-back" id="sell-back" type="button" aria-label="Back">${ic("back")}</button><h2>Sell product</h2></div>
     <form id="post-f" class="sell-f">
     <label>Title<input name="title" placeholder="e.g. Engineering Mathematics book" maxlength="100" required></label>
@@ -593,12 +596,13 @@ async function postDialog() {
     <label>Photos (up to 3)<input name="images" type="file" accept="image/*" multiple></label>
     <div class="cloth addr-box">
       <b>Pickup address <small style="font-weight:400">(required)</small></b>
-      <label>Pickup area<select name="area" required><option value="">Select your area</option>${AREAS.map((a) => `<option ${S.loc && S.loc.area === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+      ${saved ? '<small class="hint">✅ Filled in from your last listing. Change it if the product is somewhere else.</small>' : ""}
+      <label>Pickup area<select name="area" required><option value="">Select your area</option>${AREAS.map((a) => `<option ${(sv && sv.area ? sv.area : S.loc && S.loc.area) === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
       <button type="button" class="btn ghost" id="sell-loc">Share my current location</button>
       <small class="hint" id="sell-loc-m">We only get your approximate location, not your exact address.</small>
-      <label>Flat, House no., Building<input name="houseNo" maxlength="100" autocomplete="off" required></label>
-      <label>Full address<textarea name="address" rows="4" maxlength="400" placeholder="Area, street, society, village…" required></textarea></label>
-      <label>Landmark <small style="font-weight:400">(optional)</small><input name="landmark" maxlength="100" placeholder="E.g. near Apollo hospital" autocomplete="off"></label>
+      <label>Flat, House no., Building<input name="houseNo" maxlength="100" autocomplete="off" value="${esc(sv && sv.houseNo)}" required></label>
+      <label>Full address<textarea name="address" rows="4" maxlength="400" placeholder="Area, street, society, village…" required>${esc(sv && sv.address)}</textarea></label>
+      <label>Landmark <small style="font-weight:400">(optional)</small><input name="landmark" maxlength="100" placeholder="E.g. near Apollo hospital" autocomplete="off" value="${esc(sv && sv.landmark)}"></label>
       <small class="hint">🔒 Buyers will never see your address. Only the AMD Mart admin can see it, to arrange pickup.</small>
     </div>
     <button class="btn" id="post-btn">Publish</button></form>`, true);
