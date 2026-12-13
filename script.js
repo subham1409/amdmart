@@ -6,7 +6,7 @@ import {
   setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref,
   getMyPhone, savePhone, updateMyProfile, changeEmail, syncEmail, checkCoupon, normCoupon,
   googleSignIn, completeGoogleProfile, enablePush, listenPush
-} from "./amdmart-db.js?v=13";
+} from "./amdmart-db.js?v=14";
 import { areaDistance } from "./distances.js";
 
 const $ = (s) => document.querySelector(s);
@@ -596,7 +596,7 @@ async function postDialog() {
       <label>Pickup area<select name="area" required><option value="">Select your area</option>${AREAS.map((a) => `<option ${S.loc && S.loc.area === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
       <button type="button" class="btn ghost" id="sell-loc">Share my current location</button>
       <small class="hint" id="sell-loc-m">We only get your approximate location, not your exact address.</small>
-      <label>Flat, House no., Building <small style="font-weight:400">(optional)</small><input name="houseNo" maxlength="100" autocomplete="off"></label>
+      <label>Flat, House no., Building<input name="houseNo" maxlength="100" autocomplete="off" required></label>
       <label>Full address<textarea name="address" rows="4" maxlength="400" placeholder="Area, street, society, village…" required></textarea></label>
       <label>Landmark <small style="font-weight:400">(optional)</small><input name="landmark" maxlength="100" placeholder="E.g. near Apollo hospital" autocomplete="off"></label>
       <small class="hint">🔒 Buyers will never see your address. Only the AMD Mart admin can see it, to arrange pickup.</small>
@@ -638,6 +638,7 @@ async function postDialog() {
     if (!ar) throw new Error("Please choose a pickup area.");
     if (CLOTH_CATS.includes(d.category) && !d.gender) throw new Error("Please choose Male or Female.");
     if (!CLOTH_CATS.includes(d.category)) { delete d.gender; delete d.size; }
+    if (!String(d.houseNo || "").trim()) throw new Error("Please enter your flat / house no.");
     if (!String(d.address || "").trim()) throw new Error("Please enter your full address.");
     if (!sellLoc) throw new Error("Please share your current location first.");
     d.lat = sellLoc.lat; d.lng = sellLoc.lng;

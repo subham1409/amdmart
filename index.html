@@ -532,6 +532,16 @@ dialog.full{overflow-x:hidden}
 .hiw[open] .hiw-steps{margin-top:12px}
 .nav #nav-cart{position:relative}
 .navn{position:absolute;top:-5px;left:calc(50% + 2px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e0483b;color:#fff;font:700 10px/17px system-ui,sans-serif;font-style:normal;text-align:center}
+
+/* ===== header: logo + "AMD Mart" with the area right under it (together as tall as the logo) ===== */
+.brand{gap:10px}
+.brand img.amd-logo{width:40px;height:40px;object-fit:contain;flex:none}
+.brand-t{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;height:40px;min-width:0}
+.brand .brand-t h1{font-size:19px;line-height:1;margin-top:1px}
+.brand .loc-pill{height:auto;min-height:0;max-width:none;padding:0;gap:2px;border:0;background:none;box-shadow:none;border-radius:0;font-size:12px;font-weight:600;line-height:1;color:var(--g,#6c7a89);margin-bottom:1px}
+.brand .loc-pill .ic{width:12px;height:12px;color:var(--o)}
+.brand .loc-pill .chev{width:11px;height:11px}
+.brand .loc-pill span{max-width:150px}
 </style>
 </head>
 <body>
@@ -569,9 +579,8 @@ dialog.full{overflow-x:hidden}
 <div id="app">
   <div id="cat-bg" aria-hidden="true"></div>
   <header class="top">
-    <div class="brand"><img class="amd-logo" src="https://i.ibb.co/Wp2hbzVr/71232172-DA72-42-D3-B817-511-E00-B931-F1.jpg" alt="AMD Mart logo"><div><h1>AMD <span>Mart</span></h1></div></div>
+    <div class="brand"><img class="amd-logo" src="https://i.ibb.co/Wp2hbzVr/71232172-DA72-42-D3-B817-511-E00-B931-F1.jpg" alt="AMD Mart logo"><div class="brand-t"><h1>AMD <span>Mart</span></h1><button id="loc-btn" class="loc-pill" aria-label="Change location" title="Change location"><svg class="ic"><use href="#i-pin"/></svg><span id="loc-name">Select area</span><svg class="ic chev"><use href="#i-chev"/></svg></button></div></div>
     <div class="top-r">
-      <button id="loc-btn" class="loc-pill" aria-label="Change location" title="Change location"><svg class="ic"><use href="#i-pin"/></svg><span id="loc-name">Select area</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
       <button id="fav-btn" class="icon-btn" aria-label="Liked products" title="Liked products"><svg class="ic"><use href="#i-heart"/></svg><i id="fav-count" class="dot cnt hidden"></i></button>
       <button id="bell" class="icon-btn" aria-label="Notifications"><svg class="ic"><use href="#i-bell"/></svg><i id="dot" class="dot cnt hidden"></i></button>
     </div>
@@ -647,6 +656,6 @@ dialog.full{overflow-x:hidden}
 <a id="ig" class="ig hidden" href="https://www.instagram.com/amdmart.in?srtk=N2luOG1lNnBpYTM0" target="_blank" rel="noopener" aria-label="Follow AMD Mart on Instagram for deals updates" title="Follow for deals update"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" class="dotf"/></svg><span class="ig-t">Follow for<br>deals update</span></a>
 <dialog id="dlg"><button class="x" id="x" aria-label="Close">✕</button><div id="dlg-body"></div></dialog>
 <div id="toast" class="toast hidden"></div>
-<script type="module" src="script.js?v=27"></script>
+<script type="module" src="script.js?v=29"></script>
 </body>
 </html>
