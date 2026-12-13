@@ -6,7 +6,7 @@ import {
   setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref,
   getMyPhone, savePhone, updateMyProfile, changeEmail, syncEmail, checkCoupon, normCoupon,
   googleSignIn, completeGoogleProfile, enablePush, listenPush
-} from "./amdmart-db.js?v=12";
+} from "./amdmart-db.js?v=13";
 import { areaDistance } from "./distances.js";
 
 const $ = (s) => document.querySelector(s);
@@ -589,15 +589,18 @@ async function postDialog() {
     <label>Price (₹)<input name="price" type="number" min="0" placeholder="Your price" required></label>
     <label>Original price (₹, optional)<input name="originalPrice" type="number" min="0" placeholder="MRP / new price"></label>
     <label>Condition<select name="condition"><option>Used</option><option>Like New</option><option>New</option></select></label>
-    <div class="cloth">
-      <b>Your current location <small style="font-weight:400">(required)</small></b>
-      <button type="button" class="btn ghost" id="sell-loc">Share my current location</button>
-      <small class="hint" id="sell-loc-m">Stand where the product is kept. Buyers only see an approximate area and distance, never your exact address.</small>
-    </div>
-    <label>Pickup area<select name="area" required><option value="">Pickup area (approximate)</option>${AREAS.map((a) => `<option ${S.loc && S.loc.area === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
-    <small class="hint">Buyers only see this area, never your exact address.</small>
     <label>Description<textarea name="description" rows="4" placeholder="Describe your product" maxlength="2000"></textarea></label>
     <label>Photos (up to 3)<input name="images" type="file" accept="image/*" multiple></label>
+    <div class="cloth addr-box">
+      <b>Pickup address <small style="font-weight:400">(required)</small></b>
+      <label>Pickup area<select name="area" required><option value="">Select your area</option>${AREAS.map((a) => `<option ${S.loc && S.loc.area === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+      <button type="button" class="btn ghost" id="sell-loc">Share my current location</button>
+      <small class="hint" id="sell-loc-m">We only get your approximate location, not your exact address.</small>
+      <label>Flat, House no., Building <small style="font-weight:400">(optional)</small><input name="houseNo" maxlength="100" autocomplete="off"></label>
+      <label>Full address<textarea name="address" rows="4" maxlength="400" placeholder="Area, street, society, village…" required></textarea></label>
+      <label>Landmark <small style="font-weight:400">(optional)</small><input name="landmark" maxlength="100" placeholder="E.g. near Apollo hospital" autocomplete="off"></label>
+      <small class="hint">🔒 Buyers will never see your address. Only the AMD Mart admin can see it, to arrange pickup.</small>
+    </div>
     <button class="btn" id="post-btn">Publish</button></form>`, true);
   dlgEl.scrollTop = 0;
   if (!histPushed) { try { history.pushState({ d: 1 }, ""); histPushed = true; } catch (_) {} }
@@ -622,7 +625,7 @@ async function postDialog() {
       for (const a of AREAS) { const d = haversine(pos.coords.latitude, pos.coords.longitude, a.lat, a.lng); if (d < bd) { bd = d; best = a; } }
       if (best) f.area.value = best.name;   // nearest known area (you can still change it)
       locBtn.disabled = false; locBtn.textContent = "Location shared ✓ (tap to update)";
-      locMsg.textContent = best ? `Nearest area: ${best.name}. Change it below if it is wrong.` : "Location saved.";
+      locMsg.textContent = best ? `Nearest area: ${best.name} (approximate). Change the area above if it is wrong.` : "Approximate location saved.";
     }, () => {
       locBtn.disabled = false; locBtn.textContent = "Share my current location";
       toast("Please allow location access (browser settings) to sell a product.");
@@ -635,6 +638,7 @@ async function postDialog() {
     if (!ar) throw new Error("Please choose a pickup area.");
     if (CLOTH_CATS.includes(d.category) && !d.gender) throw new Error("Please choose Male or Female.");
     if (!CLOTH_CATS.includes(d.category)) { delete d.gender; delete d.size; }
+    if (!String(d.address || "").trim()) throw new Error("Please enter your full address.");
     if (!sellLoc) throw new Error("Please share your current location first.");
     d.lat = sellLoc.lat; d.lng = sellLoc.lng;
     d.sellerPrice = Number(d.price);   // seller's own price, kept for admin reports

@@ -1,7 +1,7 @@
 // admin.js — admin UI. This is only a convenience layer: every action is enforced by
 // database.rules.json (admins/<uid> must exist), so editing this file grants nothing.
 import { db } from "../firebase.js";
-import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=11";
+import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=13";
 import { ref, onValue, remove, set, get, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const $ = (s) => document.querySelector(s);
@@ -9,7 +9,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // Same category order as the main website (shoes & clothes first ... IoT last). Electronics is no longer used on the site.
 const CAT_ORDER = ["shoes-clothes", "projects", "hostel", "traditional", "accessories", "books", "iot"];
 const catRank = (id) => { const i = CAT_ORDER.indexOf(id); return i < 0 ? 99 : i; };
-const D = { products: [], requests: [], users: [], categories: [], coupons: [], deals: [] };
+const D = { products: [], requests: [], users: [], categories: [], coupons: [], deals: [], priv: {} };
 let tab = "products", started = false;
 
 const list = (snap) => { const a = []; snap.forEach((c) => { a.push({ id: c.key, ...c.val() }); }); return a; };
@@ -77,6 +77,7 @@ function waButton(phone, role, product) {
 function start() {
   if (started) return; started = true;
   onValue(ref(db, "products"), (s) => { D.products = list(s); draw(); });
+  onValue(ref(db, "productPrivate"), (s) => { D.priv = s.val() || {}; draw(); }, () => {});   // sellers' private pickup addresses
   onValue(ref(db, "requests"), (s) => { D.requests = list(s); draw(); });
   onValue(ref(db, "categories"), (s) => { D.categories = list(s).sort((a, b) => catRank(a.id) - catRank(b.id) || (a.order ?? 0) - (b.order ?? 0)); draw(); });
   onValue(ref(db, "deals"), (s) => { D.deals = list(s).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); draw(); });
@@ -154,12 +155,14 @@ function draw() {
       <td>${p.verified ? "✔" : "—"}</td><td><button class="edit" data-editp="${p.id}">Edit</button><button data-ver="${p.id}" data-val="${!p.verified}">${p.verified ? "Unverify" : "Verify"}</button><button class="red" data-delp="${p.id}">Delete</button></td></tr>`).join("")}</table>`;
   } else if (tab === "requests") {
     // One person's block: name, phone, address (saved area), plus the WhatsApp button
-    const who = (id, fallback, role, product, extraArea) => {
+    const who = (id, fallback, role, product, extraArea, pa) => {
       const u = userOf(id), l = u.loc || {};
       const area = extraArea || l.area;
+      const full = pa && (pa.houseNo || pa.address || pa.landmark)
+        ? `<br><small>🏠 ${[pa.houseNo, pa.address].filter(Boolean).map(esc).join(", ")}${pa.landmark ? `<br>Landmark: ${esc(pa.landmark)}` : ""}</small>` : "";
       const map = validCoords(l.lat, l.lng) ? ` <a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener noreferrer">📍 map</a>` : "";
       return `<b>${esc(nameOf(id, fallback))}</b><br>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : '<span class="tag">No number</span>'}`
-        + `<br><small>${area ? "📍 " + esc(area) : "Address not saved"}${extraArea ? "" : map}</small>`
+        + `<br><small>${area ? "📍 " + esc(area) : "Address not saved"}${extraArea ? "" : map}</small>` + full
         + (u.college ? `<br><small>${esc(u.college)}</small>` : "") + (u.email ? `<br><small>${esc(u.email)}</small>` : "")
         + (role ? `<br>${waButton(u.phone, role, product)}` : "");
     };
@@ -190,7 +193,7 @@ function draw() {
         ${r.message ? `<p class="o-msg"><small>“${esc(r.message)}”</small></p>` : ""}
         <div class="o-people">
           <div><h4>Buyer</h4>${who(r.buyerId, r.buyerName, "buyer", r.productTitle || p.title)}</div>
-          <div><h4>Seller</h4>${who(r.sellerId, undefined, "seller", r.productTitle || p.title, sellerArea)}</div>
+          <div><h4>Seller</h4>${who(r.sellerId, undefined, "seller", r.productTitle || p.title, sellerArea, D.priv[r.productId])}</div>
         </div>
         ${prices}
         <div class="o-acts"><button data-areq="${r.id}" data-ast="approved" ${a === "approved" ? "disabled" : ""}>Verify</button><button class="red" data-areq="${r.id}" data-ast="rejected" ${a === "rejected" ? "disabled" : ""}>Reject</button><button class="done" data-deal="${r.id}" ${deal ? "disabled" : ""}>${deal ? "Deal done ✔" : "Deal done"}</button><button class="gray" data-delr="${r.id}">Delete</button></div>

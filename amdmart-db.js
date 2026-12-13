@@ -304,6 +304,14 @@ export async function addProduct(data, files = []) {
   });
   // product must exist first: the image rules check the product's owner. One write for all photos.
   if (full.length) await update(ref(db, `productImages/${pid}`), Object.fromEntries(full.map((d, i) => [i, d])));
+  // Seller's full pickup address: kept OUT of the public product, readable only by the seller and admins (see productPrivate rules).
+  try {
+    await set(ref(db, `productPrivate/${pid}`), {
+      address: String(data.address || "").trim().slice(0, 400),
+      houseNo: String(data.houseNo || "").trim().slice(0, 100),
+      landmark: String(data.landmark || "").trim().slice(0, 100)
+    });
+  } catch (e) { console.warn("Could not save the private pickup address (check database rules for productPrivate):", e.message); }
   return pid;
 }
 export async function getProductImages(pid) {
