@@ -570,7 +570,7 @@ function phoneDialog(onDone) {
 const CLOTH_CATS = ["shoes-clothes", "traditional"];   // categories that ask for male/female + size
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let LOGO_URL = "https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg";
+let LOGO_URL = "https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg";
 async function postDialog() {
   if (!need()) return;
   if (!(await getMyPhone())) return phoneDialog(postDialog);
