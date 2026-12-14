@@ -3,10 +3,10 @@ import { auth } from "./firebase.js";
 import {
   onUser, register, login, logout, isAdmin, getUser, listenCategories, listenProducts, getProduct,
   addProduct, getProductImages, markSold, deleteProduct, toggleFavourite, listenFavouriteIds, sendRequest,
-  setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress,
+  setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress, listAddresses, saveAddress, deleteAddress,
   getMyPhone, savePhone, updateMyProfile, changeEmail, syncEmail, checkCoupon, normCoupon,
   googleSignIn, completeGoogleProfile, enablePush, listenPush
-} from "./amdmart-db.js?v=16";
+} from "./amdmart-db.js?v=17";
 import { areaDistance } from "./distances.js";
 
 const $ = (s) => document.querySelector(s);
@@ -673,7 +673,7 @@ let cart = (() => {
   catch (_) { return []; }
 })();
 // What the buyer has chosen on the cart page (kept while the page is redrawn)
-const C = { promo: null, promoText: "", note: "", lat: null, lng: null, house: "", building: "", area: "", ship: "" };
+const C = { step: 1, promo: null, promoText: "", note: "", lat: null, lng: null, house: "", address: "", landmark: "", area: "", ship: "", addrId: "", label: "Home", saveAddr: true };
 const rs = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const prodOf = (id) => allProds().find((p) => p.id === id);
 const cartCount = () => cart.reduce((n, x) => n + x.qty, 0);
@@ -771,15 +771,70 @@ function refreshShip() {
   if (!locOk()) C.ship = "";
   const sb = $("#ship-box"), su = $("#sum-box");
   if (sb) sb.innerHTML = shipHtml(lines, m);
-  if (su) su.innerHTML = sumHtml(m);
+  if (su) su.innerHTML = C.step === 2 ? sumHtml(m) : sum1Html(m);
+}
+const ADDR_LABELS = ["Home", "Office", "Other"];
+// Step 1 summary: items + promo only. Delivery is added in step 2.
+function sum1Html(m) {
+  return `<div class="sr"><span>Product total</span><b>${rs(m.total)}</b></div>
+    ${C.promo ? `<div class="sr ok"><span>Promo discount (${esc(C.promo.code)})</span><b>− ${rs(m.disc)}</b></div>` : ""}
+    <div class="sr fin"><span>Final price</span><b>${rs(m.after)}</b></div>
+    <p class="hint">Pickup from the seller is free. Delivery, if you choose it, is added in the next step.</p>`;
+}
+function applyAddr(a) {
+  C.addrId = a.id; C.house = a.houseNo || ""; C.address = a.address || ""; C.landmark = a.landmark || ""; C.area = a.area || "";
+  C.lat = Number.isFinite(a.lat) ? a.lat : null; C.lng = Number.isFinite(a.lng) ? a.lng : null; C.ship = "";
+}
+function initAddrChoice() {
+  if (C.addrId) return;
+  const l = S.addrs || [];
+  if (l.length) applyAddr(l[0]); else C.addrId = "new";
+}
+function newAddrHtml() {
+  const has = (S.addrs || []).length > 0;
+  return `<div class="cbox"><h4>${has ? "New address" : "Delivery address"} <small>(required)</small></h4>
+    <label class="fld">Your area<select id="c-area"><option value="">Select your area</option>${AREAS.map((a) => `<option ${C.area === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+    <button type="button" class="btn ${C.lat != null ? "ghost" : ""}" id="loc-live">${C.lat != null ? "Location shared ✓ (tap to update)" : "Share my current location"}</button>
+    ${C.lat != null ? '<small class="cpn-m ok">Location saved. It is used for the delivery fee and sent only to AMD Mart.</small>' : '<small class="cpn-m no">You must share your location to place an order.</small>'}
+    <label class="fld">Flat, House no., Building<input id="c-house" value="${esc(C.house)}" maxlength="100" autocomplete="off"></label>
+    <label class="fld">Full address<textarea id="c-addr" rows="4" maxlength="400" placeholder="Area, street, society, village…">${esc(C.address)}</textarea></label>
+    <label class="fld">Landmark <small>(optional)</small><input id="c-land" value="${esc(C.landmark)}" maxlength="100" placeholder="E.g. near Apollo hospital" autocomplete="off"></label>
+    ${S.user ? `<label class="chk"><input type="checkbox" id="c-save" ${C.saveAddr ? "checked" : ""}> Save this address for next time</label>
+      ${C.saveAddr ? `<b style="font-size:13px">Save address as</b><div class="pills">${ADDR_LABELS.map((l) => `<label><input type="radio" name="albl" data-albl="${l}" ${C.label === l ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>` : ""}`
+      : '<small class="hint">Log in to save this address for next time.</small>'}
+    <small class="hint">🔒 Your address is shared only with AMD Mart, to arrange delivery.</small></div>`;
+}
+function addrBoxHtml() {
+  if (S.user && S.addrs === undefined) return '<div class="cbox"><p class="hint">Loading your saved addresses…</p></div>';
+  const list = S.addrs || [];
+  const saved = list.map((a) => `<label class="opt ${C.addrId === a.id ? "on" : ""}"><input type="radio" name="addr" data-addr="${esc(a.id)}" ${C.addrId === a.id ? "checked" : ""}><span><b>${esc(a.label)}</b><small>${esc([a.houseNo, a.address].filter(Boolean).join(", "))}${a.landmark ? " · " + esc(a.landmark) : ""}</small><small>📍 ${esc(a.area || "")}</small></span><button type="button" class="ci-x" data-adel="${esc(a.id)}">Delete</button></label>`).join("");
+  const chooser = list.length ? `<div class="cbox"><h4>Deliver to</h4>${saved}<label class="opt ${C.addrId === "new" ? "on" : ""}"><input type="radio" name="addr" data-addr="new" ${C.addrId === "new" ? "checked" : ""}><span><b>＋ New address</b><small>Add a different address</small></span></label></div>` : "";
+  return chooser + (C.addrId === "new" ? newAddrHtml() : "");
 }
 function drawCart() {
   const lines = cartLines(), body = $("#dlg-body");
   if (!body) return;
+  // step 2 needs the saved addresses of this user
+  if (C.step === 2) {
+    if (!S.user) initAddrChoice();
+    else if (S.addrs === undefined) {
+      if (!S.addrBusy) {
+        S.addrBusy = true;
+        listAddresses().then((a) => { S.addrs = a; }).catch(() => { S.addrs = []; }).then(() => { S.addrBusy = false; initAddrChoice(); if ($("#cart-pg")) drawCart(); });
+      }
+    } else initAddrChoice();
+  }
   const st = dlgEl.scrollTop, m = cartMoney(lines);
   let inner;
   if (!cart.length) inner = '<div class="empty"><p>Your cart is empty.</p><div class="act"><button class="btn sm" id="cart-shop" type="button">Browse products</button></div></div>';
   else if (!lines.length) inner = '<p class="empty">Loading your cart…</p>';
+  else if (C.step === 2) inner = `
+    ${addrBoxHtml()}
+    <div class="cbox" id="ship-box">${shipHtml(lines, m)}</div>
+    <div class="cbox"><h4>Order instructions <small>(optional)</small></h4><textarea id="c-note" rows="3" maxlength="500" placeholder="Anything the admin should know about this order">${esc(C.note)}</textarea></div>
+    <div class="cbox" id="sum-box">${sumHtml(m)}</div>
+    <button class="btn" id="place-order" type="button">Place Order on WhatsApp</button>
+    <p class="hint" style="text-align:center">This sends an order request only. AMD Mart confirms availability and payment with you on WhatsApp.</p>`;
   else inner = `
     <div class="cbox">${lines.map((l) => `<div class="ci"><img src="${esc(l.p.thumb || "")}" alt="${esc(l.p.title)}"><div class="ci-b"><b>${esc(l.p.title)}</b><span>${rs(l.p.price)}</span><small class="ci-d" data-dist="${esc(l.id)}"></small></div>
       <button type="button" class="ci-x" data-crm="${esc(l.id)}">Remove</button></div>`).join("")}
@@ -788,30 +843,37 @@ function drawCart() {
       <div class="cpn"><input id="c-promo" value="${esc(C.promo ? C.promo.code : C.promoText)}" placeholder="Enter promo code" autocomplete="off" autocapitalize="characters" maxlength="20" ${C.promo ? "readonly" : ""}>
       ${C.promo ? '<button type="button" class="btn ghost sm" id="promo-x">Remove</button>' : '<button type="button" class="btn ghost sm" id="promo-v">Verify Promo Code</button>'}</div>
       ${C.promo ? `<small class="cpn-m ok">Promo applied. You save ${rs(C.promo.discount)}.</small>` : ""}</div>
-    <div class="cbox"><h4>Order instructions <small>(optional)</small></h4><textarea id="c-note" rows="3" maxlength="500" placeholder="Anything the admin should know about this order">${esc(C.note)}</textarea></div>
-    <div class="cbox"><h4>Your location <small>(required)</small></h4>
-      <button type="button" class="btn ${C.lat != null ? "ghost" : ""}" id="loc-live">${C.lat != null ? "Location shared ✓ (tap to update)" : "Share my location"}</button>
-      ${C.lat != null ? '<small class="cpn-m ok">Location saved. It is sent only to AMD Mart on WhatsApp.</small>' : '<small class="cpn-m no">You must share your location to place an order.</small>'}</div>
-    <div class="cbox" id="ship-box">${shipHtml(lines, m)}</div>
-    <div class="cbox" id="sum-box">${sumHtml(m)}</div>
-    <button class="btn" id="place-order" type="button">Place Order on WhatsApp</button>
-    <p class="hint" style="text-align:center">This sends an order request only. AMD Mart confirms availability and payment with you on WhatsApp.</p>`;
-  body.innerHTML = `<div class="sell-h"><button class="sell-back" id="cart-back" type="button" aria-label="Back">${ic("back")}</button><h2>My Cart</h2></div><div class="cart-pg" id="cart-pg">${inner}</div>`;
+    <div class="cbox" id="sum-box">${sum1Html(m)}</div>
+    <button class="btn" id="to-step2" type="button">Select delivery option →</button>`;
+  body.innerHTML = `<div class="sell-h"><button class="sell-back" id="cart-back" type="button" aria-label="Back">${ic("back")}</button><h2>${C.step === 2 && cart.length ? "Delivery details" : "My Cart"}</h2></div><div class="cart-pg" id="cart-pg">${inner}</div>`;
   dlgEl.scrollTop = st; fillDist();
-  const back = $("#cart-back"); if (back) back.onclick = () => dlgEl.close();
+  const back = $("#cart-back");
+  if (back) back.onclick = () => { if (C.step === 2) { C.step = 1; dlgEl.scrollTop = 0; drawCart(); } else dlgEl.close(); };
   const root = $("#cart-pg");
   root.onclick = safe(cartClick);
   root.oninput = (e) => {
     const t = e.target;
     if (t.id === "c-note") C.note = t.value;
     else if (t.id === "c-promo") C.promoText = t.value;
+    else if (t.id === "c-house") C.house = t.value;
+    else if (t.id === "c-addr") C.address = t.value;
+    else if (t.id === "c-land") C.landmark = t.value;
   };
   root.onchange = (e) => {
     const t = e.target;
     if (t.dataset && t.dataset.ship) { C.ship = t.dataset.ship; refreshShip(); }
+    else if (t.dataset && t.dataset.addr !== undefined) {
+      if (t.dataset.addr === "new") { C.addrId = "new"; C.house = C.address = C.landmark = C.area = ""; C.lat = C.lng = null; C.ship = ""; }
+      else { const a = (S.addrs || []).find((x) => x.id === t.dataset.addr); if (a) applyAddr(a); }
+      drawCart();
+    }
+    else if (t.id === "c-area") C.area = t.value;
+    else if (t.id === "c-save") { C.saveAddr = t.checked; drawCart(); }
+    else if (t.dataset && t.dataset.albl) C.label = t.dataset.albl;
   };
 }
 function cartPage() {
+  C.step = 1;
   open("", true);
   dlgEl.scrollTop = 0;
   if (!histPushed) { try { history.pushState({ d: 1 }, ""); histPushed = true; } catch (_) {} }
@@ -820,7 +882,16 @@ function cartPage() {
 async function cartClick(e) {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "cart-shop") { dlgEl.close(); show("explore"); return; }
+  if (t.id === "to-step2") { if (!cartLines().length) return toast("Your cart is empty."); C.step = 2; dlgEl.scrollTop = 0; drawCart(); return; }
   if (t.dataset.crm) { cart = cart.filter((x) => x.id !== t.dataset.crm); C.promo = null; saveCart(); drawCart(); return; }
+  if (t.dataset.adel) {
+    e.preventDefault();
+    if (!confirm("Delete this saved address?")) return;
+    await deleteAddress(t.dataset.adel);
+    S.addrs = (S.addrs || []).filter((a) => a.id !== t.dataset.adel);
+    if (C.addrId === t.dataset.adel) { C.addrId = ""; C.house = C.address = C.landmark = C.area = ""; C.lat = C.lng = null; C.ship = ""; }
+    drawCart(); return;
+  }
   if (t.id === "promo-x") { C.promo = null; C.promoText = ""; drawCart(); return; }
   if (t.id === "promo-v") {
     if (!need()) return;
@@ -837,22 +908,31 @@ async function cartClick(e) {
     if (!navigator.geolocation) return toast("Live location isn't available on this device or browser.");
     t.disabled = true; t.textContent = "Getting your location…";
     navigator.geolocation.getCurrentPosition(
-      (pos) => { C.lat = pos.coords.latitude; C.lng = pos.coords.longitude; drawCart(); },
+      (pos) => {
+        C.lat = pos.coords.latitude; C.lng = pos.coords.longitude;
+        const a = nearestArea(C.lat, C.lng); if (a && !C.area) C.area = a.name;   // fill the area if it is still empty
+        drawCart();
+      },
       () => { toast("Please allow location access (browser settings) to place an order."); drawCart(); },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     return;
   }
   if (t.id === "place-order") placeOrder();
 }
-// Opens WhatsApp with the order written out. Nothing is saved or confirmed here: it is only a request.
+// Opens WhatsApp with the order written out. Nothing is confirmed here: it is only a request.
 function placeOrder() {
   const lines = cartLines();
   if (!lines.length) return toast("Your cart is empty.");
+  if (!C.addrId) return toast("Please choose or add your delivery address.");
+  if (!C.house.trim()) return toast("Please enter your flat / house no.");
+  if (!C.address.trim()) return toast("Please enter your full address.");
+  if (!C.area) return toast("Please select your area.");
   if (!locOk()) return toast("Please share your location to place an order.");
   const m = cartMoney(lines);
   if (!C.ship) return toast("Please choose a delivery option.");
   if (C.ship === "home" && !(m.del && m.del.ok)) return toast("Delivery fee can't be worked out. Choose free pickup or fix your location.");
   const name = (S.user && (S.me.name || S.user.displayName)) || "", phone = (S.me && S.me.phone) || "";
+  const savedA = C.addrId !== "new" ? (S.addrs || []).find((a) => a.id === C.addrId) : null;
   const L = [];
   L.push("AMD MART - NEW ORDER REQUEST", "");
   if (name) L.push("Customer: " + name);
@@ -865,12 +945,21 @@ function placeOrder() {
   if (C.ship === "home") L.push("Delivery: Home Delivery via Uber Parcel - " + rs(m.fee) + (m.del.rows.length === 1 ? ` (about ${m.del.rows[0].km} km)` : ` (${m.del.rows.length} pickups)`));
   else L.push("Delivery: Free Pickup from Seller - ₹0");
   L.push("", "Final Total: " + rs(m.final), "");
+  L.push("Delivery Address" + (savedA ? ` (${savedA.label})` : C.saveAddr && S.user ? ` (${C.label})` : "") + ":");
+  L.push([C.house.trim(), C.address.trim()].filter(Boolean).join(", ") + ", " + C.area);
+  if (C.landmark.trim()) L.push("Landmark: " + C.landmark.trim());
   if (C.lat != null) L.push("Customer Location: " + mapsLink());
-  L.push("Order Instructions: " + (C.note.trim() || "None"), "", "Please confirm my order.");
+  L.push("", "Order Instructions: " + (C.note.trim() || "None"), "", "Please confirm my order.");
   const url = `https://wa.me/${ORDER_WA}?text=${encodeURIComponent(L.join("\n"))}`;
   const w = window.open(url, "_blank");
   if (!w) location.href = url;
   toast("Opening WhatsApp. Your order is not confirmed until AMD Mart replies.");
+  // remember a new address for next time (after WhatsApp is opened, so the popup is never blocked)
+  if (S.user && C.addrId === "new" && C.saveAddr) {
+    if ((S.addrs || []).filter((a) => a.id !== "home" && a.id !== "office").length >= 10 && C.label === "Other") return;
+    saveAddress({ label: C.label, area: C.area, houseNo: C.house.trim(), address: C.address.trim(), landmark: C.landmark.trim(), lat: C.lat, lng: C.lng })
+      .then(() => { S.addrs = undefined; C.addrId = ""; }).catch((err) => console.warn("Could not save the address:", err.message));
+  }
 }
 const catName = (id) => (S.cats.find((c) => c.id === id) || {}).name || "this category";
 function moreHtml(p) {
@@ -1028,7 +1117,7 @@ function startPushListener() {
 
 onUser(async (u) => {
   userUnsubs.forEach((f) => f()); userUnsubs = [];
-  S.user = u; S.favs = []; S.mine = []; S.reqs = []; S.notifs = []; S.admin = false; S.me = {};
+  S.user = u; S.favs = []; S.mine = []; S.reqs = []; S.notifs = []; S.admin = false; S.me = {}; S.addrs = undefined; C.addrId = "";
   initLocation(u);
   if (u) {
     enablePush(false).then((t) => { if (t) startPushListener(); }).catch(() => {});   // already allowed earlier: just keep the token fresh

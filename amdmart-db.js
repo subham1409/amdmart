@@ -221,6 +221,24 @@ export async function getLocationPref() {
   const s = await get(ref(db, `userPrivate/${uid()}/location`));
   return s.exists() ? s.val() : null;
 }
+// Buyer's saved delivery addresses (Home / Office / Other), private to the user.
+export async function listAddresses() {
+  const s = await get(ref(db, `userPrivate/${uid()}/addresses`));
+  const v = s.val() || {};
+  return Object.entries(v).map(([id, a]) => ({ id, ...a })).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+export async function saveAddress(a) {
+  const label = ["Home", "Office", "Other"].includes(a.label) ? a.label : "Other";
+  const base = `userPrivate/${uid()}/addresses`;
+  const id = label === "Home" ? "home" : label === "Office" ? "office" : push(ref(db, base)).key;   // Home / Office are replaced when saved again
+  await set(ref(db, `${base}/${id}`), {
+    label, area: String(a.area || "").slice(0, 100), houseNo: String(a.houseNo || "").trim().slice(0, 100),
+    address: String(a.address || "").trim().slice(0, 400), landmark: String(a.landmark || "").trim().slice(0, 100),
+    lat: Number(a.lat), lng: Number(a.lng), updatedAt: Date.now()
+  });
+  return id;
+}
+export const deleteAddress = (id) => remove(ref(db, `userPrivate/${uid()}/addresses/${id}`));
 // Seller's last pickup address (private to the seller), used to auto-fill the Sell form next time.
 export async function getPickupAddress() {
   const s = await get(ref(db, `userPrivate/${uid()}/pickupAddress`));

@@ -554,14 +554,23 @@ dialog.full{overflow-x:hidden}
 
 /* ===== header: logo + "AMD Mart" with the area right under it (together as tall as the logo) ===== */
 .brand{gap:10px}
-.brand img.amd-logo{width:auto;height:48px;max-width:72px;object-fit:contain;flex:none}
-.brand-t{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;height:48px;min-width:0}
-.brand .brand-t h1{font-size:21px;line-height:1;margin-top:2px}
+.brand img.amd-logo{width:44px;height:44px;border-radius:9px;object-fit:cover;flex:none}
+.brand-t{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;height:44px;min-width:0}
+.brand .brand-t h1{font-size:20px;line-height:1;margin-top:2px}
 .brand .loc-pill{height:auto;min-height:0;max-width:none;padding:0;gap:2px;border:0;background:none;box-shadow:none;border-radius:0;font-size:12.5px;font-weight:600;line-height:1;color:var(--g,#6c7a89);margin-bottom:1px}
 .brand .loc-pill .ic{width:12px;height:12px;color:var(--o)}
 .brand .loc-pill .chev{width:11px;height:11px}
 .brand .loc-pill span{max-width:150px}
 .ver.pend{background:#f08a1c;color:#fff}.ver.pend.rej{background:#c2453b}
+/* ===== cart: address form (same look as the Sell form) ===== */
+.cart-pg .fld{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--ink)}
+.cart-pg .fld small{font-weight:400;color:var(--g)}
+.cart-pg .chk{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.cart-pg .chk input{width:auto;padding:0}
+.cart-pg .pills{display:flex;flex-wrap:wrap;gap:8px}
+.cart-pg .pills label{position:relative;display:flex}
+.cart-pg .pills input{position:absolute;left:0;top:0;width:1px;height:1px;padding:0;margin:0;border:0;opacity:0;pointer-events:none}
+.cart-pg .opt .ci-x{align-self:center}
 </style>
 </head>
 <body>
@@ -676,7 +685,7 @@ dialog.full{overflow-x:hidden}
 <a id="ig" class="ig hidden" href="https://www.instagram.com/amdmart.in?srtk=N2luOG1lNnBpYTM0" target="_blank" rel="noopener" aria-label="Follow AMD Mart on Instagram for deals updates" title="Follow for deals update"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" class="dotf"/></svg><span class="ig-t">Follow for<br>deals update</span></a>
 <dialog id="dlg"><button class="x" id="x" aria-label="Close">✕</button><div id="dlg-body"></div></dialog>
 <div id="toast" class="toast hidden"></div>
-<script type="module" src="script.js?v=32"></script>
+<script type="module" src="script.js?v=34"></script>
 
 <!-- ===== Cookie notice (shown on first visit, remembered for 12 months) ===== -->
 <style>
