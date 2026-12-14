@@ -3,10 +3,10 @@ import { auth } from "./firebase.js";
 import {
   onUser, register, login, logout, isAdmin, getUser, listenCategories, listenProducts, getProduct,
   addProduct, getProductImages, markSold, deleteProduct, toggleFavourite, listenFavouriteIds, sendRequest,
-  setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress, listAddresses, saveAddress, deleteAddress, submitOrder,
+  setRequestStatus, listenMyRequests, listenMyOrders, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress, listAddresses, saveAddress, deleteAddress, submitOrder,
   getMyPhone, savePhone, updateMyProfile, changeEmail, syncEmail, checkCoupon, normCoupon,
   googleSignIn, completeGoogleProfile, enablePush, listenPush
-} from "./amdmart-db.js?v=18";
+} from "./amdmart-db.js?v=20";
 import { areaDistance } from "./distances.js";
 
 const $ = (s) => document.querySelector(s);
@@ -144,7 +144,7 @@ function openZoom(list, start = 0) {
   load();
 }
 const ic = (n, c = "") => `<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
-const S = { me: {}, user: null, cats: [], products: [], mine: [], favs: [], reqs: [], notifs: [], cat: "", q: "", view: "home", admin: false, loc: null, loaded: false, loadErr: false, rf: "all", limit: 12, shown: 4, nShown: 4, allLoaded: false, growing: false };
+const S = { me: {}, user: null, cats: [], products: [], mine: [], favs: [], reqs: [], orders: [], notifs: [], cat: "", q: "", view: "home", admin: false, loc: null, loaded: false, loadErr: false, rf: "all", limit: 12, shown: 4, nShown: 4, allLoaded: false, growing: false };
 let userUnsubs = [];
 let detailP = null, detailImgs = [];   // product currently open in the full-screen detail page
 let histPushed = false;
@@ -389,19 +389,54 @@ function renderRequests() {
     <div>${r.status === "cancelled" ? "This request was cancelled." : "Someone wants to buy this product. AMD Mart will contact you on WhatsApp."}</div></div>`).join("")
     || '<p class="empty">No one has requested your products yet.</p>';
 }
+const ORD_ST = {
+  pending: ["Pending", "wait", "⏳ AMD Mart will contact you on WhatsApp after checking that the product is available."],
+  approved: ["Confirmed", "ok", "✔ The product is available. AMD Mart will contact you on WhatsApp to finish the deal."],
+  done: ["Deal done", "ok", "✅ Deal done. Thank you for shopping with AMD Mart!"],
+  rejected: ["Not available", "no", "❌ Sorry, this order couldn't be accepted. The product may no longer be available."]
+};
+const orderActive = (o) => ["pending", "approved"].includes(o.adminStatus || "pending");
 function renderProfile() {
   if (!S.user) {
     $("#profile").innerHTML = '<div class="row" style="text-align:center;margin-top:20px"><h3>Welcome to AMD Mart</h3><p style="margin:8px 0 14px">Log in to sell, save favourites and send requests.</p><button class="btn full" id="p-login">Login / Sign up</button></div>';
     return;
   }
-  const favs = favItems();
-  $("#profile").innerHTML = `<div class="row" style="margin-top:12px"><h3>${esc(S.user.displayName || "Student")}</h3>
-    <div class="pf"><small>${esc(S.user.email)}</small>
-    <small>${S.me.phone ? "Phone: " + esc(S.me.phone) : "Phone: not added yet"}</small>
-    ${S.me.college ? `<small>${esc(S.me.college)}</small>` : ""}</div>
-    <div class="act"><button class="btn sm" id="p-edit">Edit profile</button>${S.admin ? '<a class="btn sm ghost" href="admin/admin.html">Admin Panel</a>' : ""}<button class="btn sm ghost" id="p-logout">Logout</button></div></div>
+  const favs = favItems(), name = S.user.displayName || "Student", n = (S.orders || []).filter(orderActive).length;
+  const rows = [["Email", S.user.email], ["Phone", S.me.phone], ["University", S.me.college], ["Area", S.loc && S.loc.area]];
+  $("#profile").innerHTML = `<h3 class="pad" style="padding-top:12px">Profile details</h3>
+    <div class="row pcard">
+      <div class="pc-top"><span class="pc-av" aria-hidden="true">${esc(name.trim().charAt(0).toUpperCase() || "S")}</span><div><h3>${esc(name)}</h3><small>AMD Mart member</small></div></div>
+      <dl class="pc-list">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v ? esc(v) : '<span class="pc-no">Not added</span>'}</dd></div>`).join("")}</dl>
+      <div class="act"><button class="btn sm" id="p-edit">Edit profile</button>${S.admin ? '<a class="btn sm ghost" href="admin/admin.html">Admin Panel</a>' : ""}<button class="btn sm ghost" id="p-logout">Logout</button></div>
+      <button class="btn ghost full pc-orders" id="p-orders" type="button">${ic("bag")} My Orders${n ? `<i class="cnt-pill">${n}</i>` : ""}</button>
+    </div>
     <h3 class="pad">My Listings</h3><div class="grid">${S.mine.map(card).join("") || '<p class="empty">Nothing listed yet.</p>'}</div>
     <h3 class="pad">Favourites</h3><div class="grid">${favs.map(card).join("") || '<p class="empty">No favourites yet.</p>'}</div>`;
+}
+// "My Orders": every order with its live status (set by the admin)
+function ordersPage() {
+  open("", true);
+  dlgEl.scrollTop = 0;
+  if (!histPushed) { try { history.pushState({ d: 1 }, ""); histPushed = true; } catch (_) {} }
+  drawOrders();
+}
+function drawOrders() {
+  const body = $("#dlg-body"); if (!body) return;
+  const prods = allProds();
+  const cards = (S.orders || []).map((o) => {
+    const items = Object.values(o.items || {}), st = ORD_ST[o.adminStatus || "pending"] || ORD_ST.pending, a = o.address || {};
+    return `<div class="cbox ord">
+      <div class="ord-h"><div><b>Order #${esc(o.id.slice(-6).toUpperCase())}</b><small>${new Date(o.createdAt).toLocaleString()}</small></div><span class="st ${st[1]}">${st[0]}</span></div>
+      ${items.map((it) => { const p = prods.find((x) => x.id === it.productId); return `<div class="ci">${p && p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : ""}<div class="ci-b"><b>${esc(it.title)}</b><span>${rs(it.price)}</span></div></div>`; }).join("")}
+      ${o.couponCode ? `<div class="sr ok"><span>Promo ${esc(o.couponCode)}</span><b>− ${rs(o.couponDiscount)}</b></div>` : ""}
+      <div class="sr"><span>${o.deliveryType === "home" ? "Delivery (Uber Parcel)" : "Pickup"}</span><b>${o.deliveryType === "home" ? rs(o.deliveryFee || 0) : "Free"}</b></div>
+      <div class="sr fin"><span>Final price</span><b>${rs(o.finalTotal)}</b></div>
+      <small class="hint">📍 ${esc([a.label, a.area].filter(Boolean).join(" · "))}</small>
+      <p class="ord-m ${st[1]}">${st[2]}</p></div>`;
+  }).join("");
+  body.innerHTML = `<div class="sell-h"><button class="sell-back" id="ord-back" type="button" aria-label="Back">${ic("back")}</button><h2>My Orders</h2></div>
+    <div class="cart-pg" id="ord-pg">${cards || '<div class="cbox" style="text-align:center"><p>You have not placed any orders yet.</p></div>'}</div>`;
+  $("#ord-back").onclick = () => dlgEl.close();
 }
 // Requests for MY products that are still waiting for the admin ("pending")
 const pendingReqs = () => S.user ? S.reqs.filter((r) => r.sellerId === S.user.uid && r.status !== "cancelled" && (r.adminStatus || "pending") === "pending") : [];
@@ -429,7 +464,7 @@ async function ensureProducts(ids) {
 const favItems = () => allProds().filter((p) => S.favs.includes(p.id));
 const favListHtml = () => favItems().map(card).join("") || '<p class="empty">No liked products yet. Tap the heart on any product to save it here.</p>';
 const renderAll = () => {
-  renderCats(); renderProducts(); renderRequests(); if (S.view === "profile") renderProfile(); renderBell(); renderFavBtn(); pruneCart();
+  renderCats(); renderProducts(); renderRequests(); if (S.view === "profile") renderProfile(); renderBell(); renderFavBtn(); pruneCart(); if ($("#ord-pg")) drawOrders();
   const fl = $("#fav-list"); if (fl && $("#dlg").open) fl.innerHTML = favListHtml(); // keep open popup in sync
   const ml = $("#more-list"); if (ml && detailP && $("#dlg").open) ml.innerHTML = moreHtml(detailP);
   // product page open: keep my request status live, and swap the form / status when it changes (e.g. after cancelling)
@@ -1046,7 +1081,7 @@ function favDialog() {
 
 /* ---------- events ---------- */
 document.addEventListener("click", safe(async (e) => {
-  const t = e.target.closest("[data-v],[data-cat],[data-chip],[data-rf],[data-fav],[data-open],[data-addcart],[data-st],[data-n],[data-loc],[data-area],[data-retry],#loc-gps,#p-login,#p-logout,#p-edit");
+  const t = e.target.closest("[data-v],[data-cat],[data-chip],[data-rf],[data-fav],[data-open],[data-addcart],[data-st],[data-n],[data-loc],[data-area],[data-retry],#loc-gps,#p-login,#p-logout,#p-edit,#p-orders");
   if (!t) return;
   if (t.dataset.addcart) { e.stopPropagation(); if (addToCart(t.dataset.addcart)) toast("Added to cart"); else toast("Already in your cart"); }
   else if (t.dataset.v) { e.preventDefault(); show(t.dataset.v); }
@@ -1063,6 +1098,7 @@ document.addEventListener("click", safe(async (e) => {
   else if (t.id === "loc-gps") await useGps();
   else if (t.id === "p-login") authDialog();
   else if (t.id === "p-edit") editDialog();
+  else if (t.id === "p-orders") ordersPage();
   else if (t.id === "p-logout") { await logout(); toast("Logged out"); }
 }));
 $("#fab").onclick = safe(postDialog);
@@ -1123,7 +1159,7 @@ function startPushListener() {
 
 onUser(async (u) => {
   userUnsubs.forEach((f) => f()); userUnsubs = [];
-  S.user = u; S.favs = []; S.mine = []; S.reqs = []; S.notifs = []; S.admin = false; S.me = {}; S.addrs = undefined; C.addrId = "";
+  S.user = u; S.favs = []; S.mine = []; S.reqs = []; S.orders = []; S.notifs = []; S.admin = false; S.me = {}; S.addrs = undefined; C.addrId = "";
   initLocation(u);
   if (u) {
     enablePush(false).then((t) => { if (t) startPushListener(); }).catch(() => {});   // already allowed earlier: just keep the token fresh
@@ -1133,6 +1169,7 @@ onUser(async (u) => {
       listenFavouriteIds((ids) => { S.favs = ids; renderAll(); ensureProducts(ids).then((got) => { if (got) renderAll(); }); }),
       listenProducts((p) => { S.mine = p; renderAll(); }, { sellerId: u.uid }),
       listenMyRequests((r) => { S.reqs = r; renderAll(); }),
+      listenMyOrders((o) => { S.orders = o; renderAll(); }),
       listenNotifications((n) => { S.notifs = n; renderAll(); })
     );
     S.admin = await isAdmin();

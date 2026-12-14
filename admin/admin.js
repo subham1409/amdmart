@@ -1,7 +1,7 @@
 // admin.js — admin UI. This is only a convenience layer: every action is enforced by
 // database.rules.json (admins/<uid> must exist), so editing this file grants nothing.
 import { db } from "../firebase.js";
-import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, setProductApproval, getProductImages, notify, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=18";
+import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, setProductApproval, getProductImages, notify, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=20";
 import { ref, onValue, remove, set, get, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const $ = (s) => document.querySelector(s);
@@ -29,9 +29,9 @@ async function loadPerson(id) {
 }
 function userOf(id) {
   if (!id) return {};
-  const u = D.users.find((x) => x.id === id) || person[id];
-  if (!u) loadPerson(id);
-  return u || { id, loading: true };
+  const base = D.users.find((x) => x.id === id), p = person[id];
+  if (!p) loadPerson(id);
+  return { id, ...(base || {}), ...(p || {}) };
 }
 const nameOf = (id, fallback) => { const u = userOf(id); return u.name || fallback || (u.loading ? "Loading…" : "No profile (" + id.slice(0, 6) + ")"); };
 
@@ -84,15 +84,7 @@ function start() {
   onValue(ref(db, "categories"), (s) => { D.categories = list(s).sort((a, b) => catRank(a.id) - catRank(b.id) || (a.order ?? 0) - (b.order ?? 0)); draw(); });
   onValue(ref(db, "deals"), (s) => { D.deals = list(s).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); draw(); });
   onValue(ref(db, "coupons"), (s) => { D.coupons = list(s).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); draw(); });
-  onValue(ref(db, "users"), async (s) => {
-    const users = list(s);
-    await Promise.all(users.map(async (u) => {
-      try { u.email = (await get(ref(db, `userPrivate/${u.id}/email`))).val(); } catch (_) {}
-      try { u.phone = (await get(ref(db, `userPrivate/${u.id}/phone`))).val(); } catch (_) {}
-      try { u.loc = (await get(ref(db, `userPrivate/${u.id}/location`))).val(); } catch (_) {}
-    }));
-    D.users = users; draw();
-  });
+  onValue(ref(db, "users"), (s) => { D.users = list(s); draw(); });   // phone / email / location are fetched only for people actually shown
 }
 
 // The storefront adds a 10% fee when a product is listed, so if the seller's own price wasn't saved, work it back from the listed price.
@@ -145,30 +137,55 @@ function reqPrices(r, p) {
 }
 
 
-// One cart order: products (image, seller price, AMD Mart price), buyer + seller details and the price breakdown.
+// Round WhatsApp button: opens the person's chat directly.
+function waIcon(phone, role, product) {
+  const num = waNumber(phone);
+  if (!num) return `<span class="wa-i off" title="No valid phone number on file" aria-label="No WhatsApp number">${WA_ICON}</span>`;
+  const title = product && String(product).trim() ? String(product).trim() : "the product";
+  const url = `https://wa.me/${num}?text=${encodeURIComponent(WA_MSG[role](title))}`;
+  return `<a class="wa-i" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" title="Chat on WhatsApp (${esc(phone)})">${WA_ICON}</a>`;
+}
+// One side of an order (buyer or seller): name, university, WhatsApp, area, address, map.
+function party(title, name, college, phone, role, product, area, addr, map, extra) {
+  return `<div class="pp"><h4>${title}</h4>
+    <div class="pp-n"><b>${esc(name)}</b>${waIcon(phone, role, product)}</div>
+    ${college ? `<small class="pp-u">🎓 ${esc(college)}</small>` : ""}
+    <small>📍 ${esc(area || "—")}</small>
+    <small>🏠 ${addr ? addr : "Address not given"}</small>
+    ${extra || ""}
+    ${map ? `<a class="pp-map" href="${esc(map)}" target="_blank" rel="noopener noreferrer">Open map</a>` : ""}</div>`;
+}
+const mapUrl = (lat, lng) => (validCoords(lat, lng) ? `https://www.google.com/maps?q=${lat},${lng}` : "");
+
+// One cart order: product, buyer + seller side by side, then the price breakdown.
 function orderCard(o) {
   const items = Object.values(o.items || {}), a = o.address || {}, buyer = userOf(o.buyerId);
-  const st = o.adminStatus || "pending", stTxt = { pending: "New", approved: "Confirmed", rejected: "Rejected" }[st] || st;
+  const st = o.adminStatus || "pending", stTxt = { pending: "New", approved: "Confirmed", rejected: "Rejected", done: "Deal done" }[st] || st;
   const first = items[0] ? items[0].title : "";
   let sellerSum = 0, knownAll = true;
+  const bySeller = new Map();
   const rows = items.map((it) => {
-    const p = D.products.find((x) => x.id === it.productId) || {}, u = userOf(it.sellerId), pv = D.priv[it.productId] || {};
+    const p = D.products.find((x) => x.id === it.productId) || {};
     const sp = p.id ? sellerOf(p) : null; if (sp != null && !isNaN(sp)) sellerSum += sp; else knownAll = false;
-    const addr = [pv.houseNo, pv.address].filter(Boolean).map(esc).join(", ");
-    return `<div class="o-item">
-      ${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : '<div class="o-img o-noimg" style="width:72px;height:72px;flex:none">No image</div>'}
-      <div class="o-item-b"><b>${esc(it.title)}</b>
-        <div class="prices" style="margin:4px 0"><span><em>Seller's price</em><b>${sp != null && !isNaN(sp) ? money(sp) : "—"}</b></span><span><em>AMD Mart price</em><b>${money(it.price)}</b></span></div>
-        <small>Seller: <b>${esc(nameOf(it.sellerId))}</b>${u.phone ? ` · <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : ""}<br>📍 ${esc(it.area || p.area || "—")}${addr ? `<br>🏠 ${addr}${pv.landmark ? ` (Landmark: ${esc(pv.landmark)})` : ""}` : ""}</small>
-        <br>${waButton(u.phone, "seller", it.title)}</div></div>`;
+    if (!bySeller.has(it.sellerId)) bySeller.set(it.sellerId, []);
+    bySeller.get(it.sellerId).push({ it, p });
+    return `<div class="o-item">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy" decoding="async">` : '<div class="o-noimg o-thumb">No image</div>'}
+      <div class="o-item-b"><b>${esc(it.title)}</b></div></div>`;
   }).join("");
-  const map = validCoords(a.lat, a.lng) ? ` <a href="https://www.google.com/maps?q=${a.lat},${a.lng}" target="_blank" rel="noopener noreferrer">📍 map</a>` : "";
+  const sellers = [...bySeller].map(([sid, list], n) => {
+    const u = userOf(sid), src = list.find((x) => D.priv[x.it.productId] || x.p.lat != null) || list[0];
+    const pv = D.priv[src.it.productId] || {};
+    const addr = [pv.houseNo, pv.address].filter(Boolean).map(esc).join(", ") + (pv.landmark ? ` <em>(Landmark: ${esc(pv.landmark)})</em>` : "");
+    return party(bySeller.size > 1 ? `Seller ${n + 1}` : "Seller", nameOf(sid), u.college, u.phone, "seller", list.map((x) => x.it.title).join(", "),
+      src.it.area || src.p.area || src.p.location, addr, mapUrl(src.p.lat, src.p.lng),
+      bySeller.size > 1 ? `<small class="pp-u">📦 ${esc(list.map((x) => x.it.title).join(", "))}</small>` : "");
+  }).join("");
+  const baddr = [a.houseNo, a.address].filter(Boolean).map(esc).join(", ") + (a.landmark ? ` <em>(Landmark: ${esc(a.landmark)})</em>` : "");
   return `<article class="order">
     <div class="o-head"><div><b>Order #${esc(o.id.slice(-6).toUpperCase())}</b><br><small>${items.length} item${items.length === 1 ? "" : "s"}</small></div>
-      <div><span class="tag${st === "approved" ? " ok" : ""}">${esc(stTxt)}</span><br><small>${new Date(o.createdAt).toLocaleString()}</small></div></div>
+      <div><span class="tag${st === "approved" || st === "done" ? " ok" : ""}">${esc(stTxt)}</span><br><small>${new Date(o.createdAt).toLocaleString()}</small></div></div>
     <div class="o-items">${rows}</div>
-    <div class="o-people"><div><h4>Buyer</h4><b>${esc(nameOf(o.buyerId, o.buyerName))}</b><br>${buyer.phone ? `<a href="tel:${esc(buyer.phone)}">${esc(buyer.phone)}</a>` : '<span class="tag">No number</span>'}${buyer.college ? `<br><small>${esc(buyer.college)}</small>` : ""}${buyer.email ? `<br><small>${esc(buyer.email)}</small>` : ""}<br>${waButton(buyer.phone, "buyer", first)}</div>
-      <div><h4>Delivery address${a.label ? ` · ${esc(a.label)}` : ""}</h4><small>🏠 ${[a.houseNo, a.address].filter(Boolean).map(esc).join(", ")}<br>📍 ${esc(a.area || "—")}${map}${a.landmark ? `<br>Landmark: ${esc(a.landmark)}` : ""}</small></div></div>
+    <div class="o-people">${party("Buyer", nameOf(o.buyerId, o.buyerName), buyer.college, buyer.phone, "buyer", first, a.area, baddr, mapUrl(a.lat, a.lng), a.label ? `<small class="pp-u">🏷 ${esc(a.label)} address</small>` : "")}${sellers}</div>
     ${o.note ? `<p class="o-msg"><small>“${esc(o.note)}”</small></p>` : ""}
     <div class="prices">
       <span><em>Seller's price${knownAll ? "" : " (some unknown)"}</em><b>${money(sellerSum)}</b></span>
@@ -178,11 +195,38 @@ function orderCard(o) {
       <span><em>${o.deliveryType === "home" ? "Delivery (Uber Parcel)" : "Delivery (free pickup)"}</em><b>${money(o.deliveryFee || 0)}</b></span>
       <span class="fin"><em>Final price</em><b class="buy">${money(o.finalTotal)}</b></span>
     </div>
-    <div class="o-acts"><button data-oadm="${o.id}" data-ost="approved" ${st === "approved" ? "disabled" : ""}>Confirm</button><button class="red" data-oadm="${o.id}" data-ost="rejected" ${st === "rejected" ? "disabled" : ""}>Reject</button><button class="gray" data-odel="${o.id}">Delete</button></div>
+    <div class="o-acts"><button data-oadm="${o.id}" data-ost="approved" ${st !== "pending" ? "disabled" : ""}>Confirm</button><button class="done" data-odone="${o.id}" ${st === "done" ? "disabled" : ""}>${st === "done" ? "Deal done ✔" : "Deal done"}</button><button class="red" data-oadm="${o.id}" data-ost="rejected" ${st === "rejected" || st === "done" ? "disabled" : ""}>Reject</button><button class="gray" data-odel="${o.id}">Delete</button></div>
   </article>`;
 }
 
-function draw() {
+// "Deal done" on a cart order: the buyer sees it, income is recorded per product, products are marked sold.
+async function finishOrder(o) {
+  if (!confirm("Mark this order as Deal done?\nThis records the income and marks the products as sold.")) return;
+  const items = Object.values(o.items || {}), total = Number(o.productTotal) || 0, disc = Number(o.couponDiscount) || 0, now = Date.now();
+  const up = { [`orders/${o.id}/adminStatus`]: "done", [`orders/${o.id}/adminUpdatedAt`]: now };
+  items.forEach((it, n) => {
+    const p = D.products.find((x) => x.id === it.productId) || {};
+    const share = total > 0 ? Math.round(disc * Number(it.price) / total) : 0, buyerPrice = Number(it.price) - share;
+    const sv = p.id ? sellerOf(p) : null, sellerPrice = sv != null && !isNaN(sv) ? sv : buyerPrice;
+    const deal = {
+      requestId: `${o.id}_${n}`, productId: it.productId, productTitle: String(it.title).slice(0, 100),
+      buyerId: o.buyerId, buyerName: nameOf(o.buyerId, o.buyerName).slice(0, 60),
+      sellerId: it.sellerId, sellerName: nameOf(it.sellerId).slice(0, 60),
+      sellerPrice, listedPrice: Number(it.price), buyerPrice, income: buyerPrice - sellerPrice, createdAt: now
+    };
+    if (o.couponCode && share > 0) { deal.couponCode = o.couponCode; deal.couponDiscount = share; }
+    up[`deals/${o.id}_${n}`] = deal;
+    if (p.id) {
+      if (p.sellerPrice == null) up[`products/${p.id}/sellerPrice`] = sellerPrice;
+      if (p.status !== "sold") { up[`products/${p.id}/status`] = "sold"; up[`products/${p.id}/updatedAt`] = now; }
+    }
+  });
+  await update(ref(db), up);
+  try { await notify(o.buyerId, "order", "Deal done", "Your AMD Mart order is complete. Thank you!", {}); } catch (_) {}
+}
+let drawQ = 0;
+function draw() { if (drawQ) return; drawQ = requestAnimationFrame(() => { drawQ = 0; render(); }); }
+function render() {
   $("#stats").innerHTML = ["products", "requests", "users", "categories"]
     .map((k) => `<div><b>${k === "requests" ? D.requests.length + D.orders.length : D[k].length}</b>${k === "requests" ? "orders" : k}</div>`).join("");
   const name = (id) => nameOf(id);
@@ -270,8 +314,7 @@ function draw() {
     h = (ordersH ? `<div class="orders">${ordersH}</div>` : "") + (D.requests.length ? (ordersH ? '<h4 class="sub-h">Older single-product requests</h4>' : "") + h : "");
     if (!h) h = "<p>No orders yet.</p>";
   } else if (tab === "users") {
-    h = `<table><tr><th>Name</th><th>Phone</th><th>Email</th><th>College</th><th>Joined</th></tr>${D.users.map((u) =>
-      `<tr><td>${esc(u.name)}</td><td>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : "—"}</td><td>${esc(u.email || "")}</td><td>${esc(u.college || "")}</td><td>${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join("")}</table>`;
+    h = `<table><tr><th>Name</th><th>Phone</th><th>Email</th><th>College</th><th>Joined</th></tr>${D.users.map((u0) => { const u = userOf(u0.id); return `<tr><td>${esc(u.name)}</td><td>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : "—"}</td><td>${esc(u.email || "")}</td><td>${esc(u.college || "")}</td><td>${new Date(u.createdAt).toLocaleDateString()}</td></tr>`; }).join("")}</table>`;
   } else if (tab === "income") {
     const sum = (k) => D.deals.reduce((t, d) => t + (Number(d[k]) || 0), 0);
     const cls = (n) => (n < 0 ? "neg" : "pos");
@@ -402,6 +445,7 @@ document.addEventListener("click", run(async (e) => {
       try { await notify(o.buyerId, "order", t.dataset.ost === "approved" ? "Order confirmed" : "Order rejected", t.dataset.ost === "approved" ? "AMD Mart confirmed your order. We will contact you shortly." : "Sorry, AMD Mart could not accept your order.", {}); } catch (_) {}
     }
   }
+  else if (t.dataset.odone) { const o = D.orders.find((x) => x.id === t.dataset.odone); if (o) await finishOrder(o); }
   else if (t.dataset.odel) { if (confirm("Delete this order?")) await remove(ref(db, `orders/${t.dataset.odel}`)); }
   else if (t.dataset.ver) await verifyProduct(t.dataset.ver, t.dataset.val === "true");
   else if (t.dataset.editp) openEdit(t.dataset.editp);

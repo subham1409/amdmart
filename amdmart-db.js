@@ -526,11 +526,29 @@ export async function submitOrder({ items, note = "", couponCode = "", deliveryT
       } catch (_) { if (k >= 2) throw new Error("Couldn't apply the coupon. Please try again."); }
     }
   }
+  // index so the buyer can find their own orders later (the order must exist first: the rules check it)
+  await set(ref(db, `userOrders/${me}/${oid}`), true);
   // tell each seller once that someone ordered (no buyer details; the admin takes it from here)
   const sellers = new Map(items.map((i) => [i.sellerId, i.title]));
   await Promise.all([...sellers].map(([sid, title]) =>
     notify(sid, "request", "Someone ordered your product", `Someone ordered your product "${String(title).slice(0, 100)}". Admin will contact you regarding it.`, {}).catch(() => {})));
   return oid;
+}
+// The signed-in buyer's own orders, live (status changes made by the admin show up straight away).
+export function listenMyOrders(cb) {
+  const me = uid();
+  const cache = {};
+  const unsubs = [];
+  const idsUnsub = onValue(ref(db, `userOrders/${me}`), (s) => {
+    unsubs.splice(0).forEach((u) => u());
+    const ids = Object.keys(s.val() || {});
+    if (!ids.length) return cb([]);
+    ids.forEach((id) => unsubs.push(onValue(ref(db, `orders/${id}`), (rs) => {
+      if (rs.exists()) cache[id] = { id, ...rs.val() }; else delete cache[id];
+      cb(ids.map((i) => cache[i]).filter(Boolean).sort((a, b) => b.createdAt - a.createdAt));
+    }, () => {})));
+  }, () => cb([]));
+  return () => { idsUnsub(); unsubs.forEach((u) => u()); };
 }
 // Buyer only: "cancelled". (Requests go to the admin, so the seller is not asked and not notified.)
 export async function setRequestStatus(rid, status) {

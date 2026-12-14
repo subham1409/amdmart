@@ -571,6 +571,26 @@ dialog.full{overflow-x:hidden}
 .cart-pg .pills label{position:relative;display:flex}
 .cart-pg .pills input{position:absolute;left:0;top:0;width:1px;height:1px;padding:0;margin:0;border:0;opacity:0;pointer-events:none}
 .cart-pg .opt .ci-x{align-self:center}
+/* ===== profile details card + My Orders ===== */
+.pcard{display:flex;flex-direction:column;gap:12px;padding:16px}
+.pc-top{display:flex;align-items:center;gap:12px}
+.pc-top h3{margin:0;font-size:18px}.pc-top small{color:var(--g)}
+.pc-av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(135deg,#6c7a89,#354252);flex:none}
+.pc-list{display:grid;grid-template-columns:1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0}
+.pc-list>div{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;font-size:13.5px}
+.pc-list>div+div{border-top:1px solid var(--line)}
+.pc-list dt{color:var(--g);flex:none}.pc-list dd{margin:0;text-align:right;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.pc-no{color:var(--g);font-weight:400}
+.pcard .act{margin-top:0;flex-wrap:wrap}
+.pc-orders{position:relative;gap:8px}.pc-orders .ic{width:20px;height:20px}
+.cnt-pill{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e0483b;color:#fff;font:700 11px/20px system-ui,sans-serif;text-align:center}
+.ord{gap:6px}.ord-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.ord-h small{display:block;color:var(--g);font-size:11.5px}
+.st{padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.st.wait{background:#fff3d6;color:#8a5a00}.st.ok{background:#e0f3e8;color:#1d6f3f}.st.no{background:#fdecea;color:#b3261e}
+.ord .ci{border-bottom:0;padding-bottom:4px}
+.ord-m{font-size:13px;line-height:1.45;margin-top:2px;padding:9px 11px;border-radius:10px;background:#f0f3f6}
+.ord-m.wait{background:#fff8e6}.ord-m.ok{background:#e9f6ee}.ord-m.no{background:#fdf0ee}
+@media (prefers-color-scheme:dark){.st.wait{background:#3a3016;color:#ffd27a}.st.ok{background:#16301f;color:#6fd69a}.st.no{background:#3a1c1a;color:#ffb4ab}.ord-m{background:#232b36}.ord-m.wait{background:#2e2a1a}.ord-m.ok{background:#16281d}.ord-m.no{background:#301c1a}}
 </style>
 </head>
 <body>
@@ -685,7 +705,7 @@ dialog.full{overflow-x:hidden}
 <a id="ig" class="ig hidden" href="https://www.instagram.com/amdmart.in?srtk=N2luOG1lNnBpYTM0" target="_blank" rel="noopener" aria-label="Follow AMD Mart on Instagram for deals updates" title="Follow for deals update"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" class="dotf"/></svg><span class="ig-t">Follow for<br>deals update</span></a>
 <dialog id="dlg"><button class="x" id="x" aria-label="Close">✕</button><div id="dlg-body"></div></dialog>
 <div id="toast" class="toast hidden"></div>
-<script type="module" src="script.js?v=35"></script>
+<script type="module" src="script.js?v=37"></script>
 
 <!-- ===== Cookie notice (shown on first visit, remembered for 12 months) ===== -->
 <style>
