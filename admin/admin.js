@@ -261,14 +261,23 @@ function render() {
         ${p.description ? `<p class="o-msg"><small>${esc(p.description)}</small></p>` : ""}
         <div class="o-people"><div><h4>Seller</h4><b>${esc(nameOf(p.sellerId))}</b><br>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : '<span class="tag">No number</span>'}
           <br><small>📍 ${esc(p.area || p.location || "—")}${mapL}</small>${addr ? `<br><small>🏠 ${addr}${pv.landmark ? `<br>Landmark: ${esc(pv.landmark)}` : ""}</small>` : ""}${u.college ? `<br><small>${esc(u.college)}</small>` : ""}</div></div>
-        <div class="o-acts"><button class="done" data-appr="${p.id}" data-state="approved">Accept</button>${p.approval === "rejected" ? "" : `<button class="red" data-appr="${p.id}" data-state="rejected">Reject</button>`}<button class="edit" data-editp="${p.id}">Edit</button></div>
+        <div class="o-acts"><button class="done" data-appr="${p.id}" data-state="approved">Accept</button>${p.approval === "rejected" ? "" : `<button class="red" data-appr="${p.id}" data-state="rejected">Reject</button>`}<button class="edit" data-editp="${p.id}">Edit</button><button class="gray" data-delp="${p.id}">Delete</button></div>
       </article>`;
     };
     h = `<div class="orders">${[...pendingList, ...rejected].sort((x, y) => (x.approval === "rejected") - (y.approval === "rejected") || y.createdAt - x.createdAt).map(mk).join("") || "<p>No listings waiting for approval.</p>"}</div>`;
   } else if (tab === "products") {
-    h = `<table><tr><th>Title</th><th>Price</th><th>Category</th><th>Seller</th><th>Status</th><th>Verified</th><th></th></tr>${D.products.map((p) =>
-      `<tr><td>${esc(p.title)}${p.approval === "pending" ? ' <span class="tag">Waiting</span>' : p.approval === "rejected" ? ' <span class="tag">Rejected</span>' : ""}</td><td>₹${p.price}${p.originalPrice && p.originalPrice !== p.price ? `<br><small>MRP ₹${p.originalPrice}</small>` : ""}</td><td>${esc((D.categories.find((c) => c.id === p.category) || {}).name || p.category)}</td><td>${esc(name(p.sellerId))}</td><td><span class="tag">${p.status}</span></td>
-      <td>${p.verified ? "✔" : "—"}</td><td><button class="edit" data-editp="${p.id}">Edit</button><button data-ver="${p.id}" data-val="${!p.verified}">${p.verified ? "Unverify" : "Verify"}</button><button class="red" data-delp="${p.id}">Delete</button></td></tr>`).join("")}</table>`;
+    h = `<div class="plist">${D.products.map((p) => {
+      const cat = (D.categories.find((c) => c.id === p.category) || {}).name || p.category || "";
+      const ap = p.approval === "pending" ? ' <span class="tag">Waiting</span>' : p.approval === "rejected" ? ' <span class="tag">Rejected</span>' : "";
+      return `<div class="prow">
+        <div class="pr-img">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy" decoding="async">` : "<span>No image</span>"}</div>
+        <div class="pr-main"><b>${esc(p.title)}</b>${ap}
+          <div class="pr-price">₹${esc(p.price)}${p.originalPrice && p.originalPrice !== p.price ? ` <small>MRP ₹${esc(p.originalPrice)}</small>` : ""}</div>
+          <small>${esc(cat)} · ${esc(name(p.sellerId))}</small></div>
+        <div class="pr-st"><span class="tag">${esc(p.status || "active")}</span>${p.verified ? ' <span class="tag ok">Verified</span>' : ""}</div>
+        <div class="pr-act"><button class="edit" data-editp="${p.id}">Edit</button><button data-ver="${p.id}" data-val="${!p.verified}">${p.verified ? "Unverify" : "Verify"}</button><button class="red" data-delp="${p.id}">Delete</button></div>
+      </div>`;
+    }).join("") || "<p>No products yet.</p>"}</div>`;
   } else if (tab === "requests") {
     // One person's block: name, phone, address (saved area), plus the WhatsApp button
     const who = (id, fallback, role, product, extraArea, pa) => {
@@ -459,7 +468,7 @@ document.addEventListener("click", run(async (e) => {
   else if (t.dataset.deld) { if (confirm("Remove this deal from income?")) await remove(ref(db, `deals/${t.dataset.deld}`)); }
   else if (t.id === "ed-cancel") $("#ed").close();
   else if (t.id === "ed-apply") applyCommission();
-  else if (t.dataset.delp) { if (confirm("Delete this product?")) await update(ref(db), { [`products/${t.dataset.delp}`]: null, [`productImages/${t.dataset.delp}`]: null, [`productPrivate/${t.dataset.delp}`]: null }); }
+  else if (t.dataset.delp) { if (confirm("Delete this product? This removes it and its photos for good.")) await update(ref(db), { [`products/${t.dataset.delp}`]: null, [`productImages/${t.dataset.delp}`]: null, [`productPrivate/${t.dataset.delp}`]: null }); }
   else if (t.dataset.areq) {
     const r = D.requests.find((x) => x.id === t.dataset.areq);
     if (r) await setAdminStatus(r.id, t.dataset.ast, r.buyerId, r.sellerId, r.productTitle);

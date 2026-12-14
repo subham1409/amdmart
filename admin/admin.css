@@ -144,3 +144,21 @@ img{max-width:100%}
 .ord-d[open]>summary .o-more{opacity:.8}
 .o-body{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #e3e8ed}
 .ord-d:not([open]):hover{box-shadow:0 4px 14px #35425226}
+
+/* ===== Products list: photo + details, cards on phones ===== */
+.plist{display:flex;flex-direction:column}
+.prow{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;padding:10px 2px;border-bottom:1px solid #eef1f4}
+.prow:last-child{border-bottom:0}
+.pr-img img,.pr-img span{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#eef1f4;display:flex;align-items:center;justify-content:center;font-size:10px;color:#999;text-align:center}
+.pr-main{min-width:0;font-size:13.5px;line-height:1.4}.pr-main b{font-size:15px;overflow-wrap:anywhere}
+.pr-main small{color:#777}.pr-price{font-weight:700}.pr-price small{font-weight:400}
+.pr-st{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.pr-act{display:flex;gap:6px}.pr-act button{padding:6px 11px;font-size:12px}
+.pr-act button.edit{background:linear-gradient(135deg,#4b7bd1,#2d4f94)}
+@media(max-width:900px){.prow{grid-template-columns:64px minmax(0,1fr) auto}.pr-act{grid-column:2/-1}}
+@media(max-width:700px){
+  .prow{grid-template-columns:56px minmax(0,1fr);padding:12px 0}
+  .pr-img img,.pr-img span{width:56px;height:56px}
+  .pr-st{grid-column:2;justify-content:flex-start}
+  .pr-act{grid-column:1/-1}.pr-act button{flex:1;padding:9px 8px}
+}
