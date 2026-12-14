@@ -3,10 +3,10 @@ import { auth } from "./firebase.js";
 import {
   onUser, register, login, logout, isAdmin, getUser, listenCategories, listenProducts, getProduct,
   addProduct, getProductImages, markSold, deleteProduct, toggleFavourite, listenFavouriteIds, sendRequest,
-  setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress, listAddresses, saveAddress, deleteAddress,
+  setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress, listAddresses, saveAddress, deleteAddress, submitOrder,
   getMyPhone, savePhone, updateMyProfile, changeEmail, syncEmail, checkCoupon, normCoupon,
   googleSignIn, completeGoogleProfile, enablePush, listenPush
-} from "./amdmart-db.js?v=17";
+} from "./amdmart-db.js?v=18";
 import { areaDistance } from "./distances.js";
 
 const $ = (s) => document.querySelector(s);
@@ -833,8 +833,8 @@ function drawCart() {
     <div class="cbox" id="ship-box">${shipHtml(lines, m)}</div>
     <div class="cbox"><h4>Order instructions <small>(optional)</small></h4><textarea id="c-note" rows="3" maxlength="500" placeholder="Anything the admin should know about this order">${esc(C.note)}</textarea></div>
     <div class="cbox" id="sum-box">${sumHtml(m)}</div>
-    <button class="btn" id="place-order" type="button">Place Order on WhatsApp</button>
-    <p class="hint" style="text-align:center">This sends an order request only. AMD Mart confirms availability and payment with you on WhatsApp.</p>`;
+    <button class="btn" id="place-order" type="button">Place Order</button>
+    <p class="hint" style="text-align:center">This sends an order request only. AMD Mart confirms availability and payment with you by phone or WhatsApp.</p>`;
   else inner = `
     <div class="cbox">${lines.map((l) => `<div class="ci"><img src="${esc(l.p.thumb || "")}" alt="${esc(l.p.title)}"><div class="ci-b"><b>${esc(l.p.title)}</b><span>${rs(l.p.price)}</span><small class="ci-d" data-dist="${esc(l.id)}"></small></div>
       <button type="button" class="ci-x" data-crm="${esc(l.id)}">Remove</button></div>`).join("")}
@@ -917,12 +917,13 @@ async function cartClick(e) {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     return;
   }
-  if (t.id === "place-order") placeOrder();
+  if (t.id === "place-order") await placeOrder();
 }
-// Opens WhatsApp with the order written out. Nothing is confirmed here: it is only a request.
-function placeOrder() {
+// Saves the order in the database (the admin sees it in the Orders tab). Nothing is sent to WhatsApp.
+async function placeOrder() {
   const lines = cartLines();
   if (!lines.length) return toast("Your cart is empty.");
+  if (!need()) return;
   if (!C.addrId) return toast("Please choose or add your delivery address.");
   if (!C.house.trim()) return toast("Please enter your flat / house no.");
   if (!C.address.trim()) return toast("Please enter your full address.");
@@ -931,35 +932,40 @@ function placeOrder() {
   const m = cartMoney(lines);
   if (!C.ship) return toast("Please choose a delivery option.");
   if (C.ship === "home" && !(m.del && m.del.ok)) return toast("Delivery fee can't be worked out. Choose free pickup or fix your location.");
-  const name = (S.user && (S.me.name || S.user.displayName)) || "", phone = (S.me && S.me.phone) || "";
+  if (!(S.me && S.me.phone)) return toast("Please add your phone number in Profile first, so AMD Mart can contact you.");
   const savedA = C.addrId !== "new" ? (S.addrs || []).find((a) => a.id === C.addrId) : null;
-  const L = [];
-  L.push("AMD MART - NEW ORDER REQUEST", "");
-  if (name) L.push("Customer: " + name);
-  if (phone) L.push("Phone: " + phone);
-  if (name || phone) L.push("");
-  L.push("Products:");
-  lines.forEach((l, i) => L.push(`${i + 1}. ${l.p.title} × ${l.qty} @ ${rs(l.p.price)} = ${rs(Number(l.p.price) * l.qty)} (Seller area: ${l.p.area || l.p.location || "Ahmedabad"})`));
-  L.push("", "Product Total: " + rs(m.total));
-  if (C.promo) L.push("Promo Code: " + C.promo.code, "Promo Discount: " + rs(m.disc), "Amount after Discount: " + rs(m.after));
-  if (C.ship === "home") L.push("Delivery: Home Delivery via Uber Parcel - " + rs(m.fee) + (m.del.rows.length === 1 ? ` (about ${m.del.rows[0].km} km)` : ` (${m.del.rows.length} pickups)`));
-  else L.push("Delivery: Free Pickup from Seller - ₹0");
-  L.push("", "Final Total: " + rs(m.final), "");
-  L.push("Delivery Address" + (savedA ? ` (${savedA.label})` : C.saveAddr && S.user ? ` (${C.label})` : "") + ":");
-  L.push([C.house.trim(), C.address.trim()].filter(Boolean).join(", ") + ", " + C.area);
-  if (C.landmark.trim()) L.push("Landmark: " + C.landmark.trim());
-  if (C.lat != null) L.push("Customer Location: " + mapsLink());
-  L.push("", "Order Instructions: " + (C.note.trim() || "None"), "", "Please confirm my order.");
-  const url = `https://wa.me/${ORDER_WA}?text=${encodeURIComponent(L.join("\n"))}`;
-  const w = window.open(url, "_blank");
-  if (!w) location.href = url;
-  toast("Opening WhatsApp. Your order is not confirmed until AMD Mart replies.");
-  // remember a new address for next time (after WhatsApp is opened, so the popup is never blocked)
-  if (S.user && C.addrId === "new" && C.saveAddr) {
-    if ((S.addrs || []).filter((a) => a.id !== "home" && a.id !== "office").length >= 10 && C.label === "Other") return;
-    saveAddress({ label: C.label, area: C.area, houseNo: C.house.trim(), address: C.address.trim(), landmark: C.landmark.trim(), lat: C.lat, lng: C.lng })
-      .then(() => { S.addrs = undefined; C.addrId = ""; }).catch((err) => console.warn("Could not save the address:", err.message));
+  const label = savedA ? savedA.label : (C.saveAddr ? C.label : "");
+  const btn = $("#place-order");
+  if (btn) { btn.disabled = true; btn.textContent = "Placing your order…"; }
+  try {
+    await submitOrder({
+      items: lines.map((l) => ({ id: l.id, title: l.p.title, price: l.p.price, sellerId: l.p.sellerId, area: l.p.area || l.p.location || "" })),
+      note: C.note, couponCode: C.promo ? C.promo.code : "", deliveryType: C.ship, deliveryFee: m.fee,
+      address: { label, area: C.area, houseNo: C.house, address: C.address, landmark: C.landmark, lat: C.lat, lng: C.lng }
+    });
+  } catch (err) { if (btn) { btn.disabled = false; btn.textContent = "Place Order"; } throw err; }
+  // remember a new address for next time
+  if (C.addrId === "new" && C.saveAddr && ((S.addrs || []).length < 10 || C.label !== "Other")) {
+    try { await saveAddress({ label: C.label, area: C.area, houseNo: C.house.trim(), address: C.address.trim(), landmark: C.landmark.trim(), lat: C.lat, lng: C.lng }); } catch (e) { console.warn("Could not save the address:", e.message); }
   }
+  // done: empty the cart and show a thank-you screen
+  const total = m.final;
+  cart = []; saveCart();
+  Object.assign(C, { step: 1, promo: null, promoText: "", note: "", ship: "", addrId: "" });
+  S.addrs = undefined;
+  const body = $("#dlg-body");
+  if (body) {
+    body.innerHTML = `<div class="sell-h"><button class="sell-back" id="cart-back" type="button" aria-label="Close">${ic("back")}</button><h2>Order placed</h2></div>
+      <div class="cart-pg"><div class="cbox" style="text-align:center;padding:24px 16px">
+        <div style="font-size:44px">✅</div><h3 style="margin:6px 0">Thank you!</h3>
+        <p>Your order of <b>${rs(total)}</b> has been sent to AMD Mart.</p>
+        <p class="hint" style="margin-top:8px">We will contact you on your phone / WhatsApp to confirm availability and payment. It is not confirmed until AMD Mart replies.</p>
+        <button class="btn" id="cart-shop" type="button" style="margin-top:14px">Continue shopping</button></div></div>`;
+    $("#cart-back").onclick = () => dlgEl.close();
+    const root = body.querySelector(".cart-pg"); if (root) root.onclick = safe(cartClick);
+    dlgEl.scrollTop = 0;
+  }
+  toast("Order placed!");
 }
 const catName = (id) => (S.cats.find((c) => c.id === id) || {}).name || "this category";
 function moreHtml(p) {

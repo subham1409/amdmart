@@ -488,6 +488,50 @@ export async function sendRequest(product, message = "", couponCode = "") {
   ]);
   return rid;
 }
+// Cart order: saved in the database so the admin sees it in the Orders tab (nothing is sent to WhatsApp).
+export async function submitOrder({ items, note = "", couponCode = "", deliveryType = "pickup", deliveryFee = 0, address }) {
+  const me = uid();
+  if (!items || !items.length) throw new Error("Your cart is empty.");
+  if (items.some((i) => i.sellerId === me)) throw new Error("You can't order your own product.");
+  const oid = push(ref(db, "orders")).key;
+  const productTotal = items.reduce((t, i) => t + Number(i.price), 0);
+  const fee = deliveryType === "home" ? Math.max(0, Math.round(Number(deliveryFee) || 0)) : 0;
+  const a = address || {};
+  const base = {
+    buyerId: me, buyerName: String(auth.currentUser.displayName || "Student").slice(0, 60),
+    items: items.map((i) => ({ productId: i.id, title: String(i.title).slice(0, 100), price: Number(i.price), sellerId: i.sellerId, area: String(i.area || "").slice(0, 100) })),
+    productTotal, deliveryType: deliveryType === "home" ? "home" : "pickup", deliveryFee: fee,
+    address: {
+      ...(["Home", "Office", "Other"].includes(a.label) ? { label: a.label } : {}),
+      area: String(a.area || "").slice(0, 100), houseNo: String(a.houseNo || "").trim().slice(0, 100),
+      address: String(a.address || "").trim().slice(0, 400), landmark: String(a.landmark || "").trim().slice(0, 100),
+      lat: Number(a.lat), lng: Number(a.lng)
+    },
+    ...(String(note).trim() ? { note: String(note).trim().slice(0, 500) } : {}),
+    adminStatus: "pending", createdAt: Date.now()
+  };
+  if (!couponCode) {
+    await set(ref(db, `orders/${oid}`), { ...base, amountAfter: productTotal, finalTotal: productTotal + fee });
+  } else {
+    // the order, the coupon's use count and "this account used it" are saved in ONE atomic write
+    for (let k = 0; ; k++) {
+      const c = await checkCoupon(couponCode, productTotal);
+      try {
+        await update(ref(db), {
+          [`coupons/${c.code}/used`]: c.used + 1,
+          [`couponUses/${c.code}/${me}`]: Date.now(),
+          [`orders/${oid}`]: { ...base, couponCode: c.code, couponType: c.type, couponValue: c.value, couponDiscount: c.discount, amountAfter: productTotal - c.discount, finalTotal: productTotal - c.discount + fee }
+        });
+        break;
+      } catch (_) { if (k >= 2) throw new Error("Couldn't apply the coupon. Please try again."); }
+    }
+  }
+  // tell each seller once that someone ordered (no buyer details; the admin takes it from here)
+  const sellers = new Map(items.map((i) => [i.sellerId, i.title]));
+  await Promise.all([...sellers].map(([sid, title]) =>
+    notify(sid, "request", "Someone ordered your product", `Someone ordered your product "${String(title).slice(0, 100)}". Admin will contact you regarding it.`, {}).catch(() => {})));
+  return oid;
+}
 // Buyer only: "cancelled". (Requests go to the admin, so the seller is not asked and not notified.)
 export async function setRequestStatus(rid, status) {
   await set(ref(db, `requests/${rid}/status`), status);

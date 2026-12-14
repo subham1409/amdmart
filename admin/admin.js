@@ -1,7 +1,7 @@
 // admin.js — admin UI. This is only a convenience layer: every action is enforced by
 // database.rules.json (admins/<uid> must exist), so editing this file grants nothing.
 import { db } from "../firebase.js";
-import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, setProductApproval, getProductImages, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=17";
+import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, setProductApproval, getProductImages, notify, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=18";
 import { ref, onValue, remove, set, get, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const $ = (s) => document.querySelector(s);
@@ -9,7 +9,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // Same category order as the main website (shoes & clothes first ... IoT last). Electronics is no longer used on the site.
 const CAT_ORDER = ["shoes-clothes", "projects", "hostel", "traditional", "accessories", "books", "iot"];
 const catRank = (id) => { const i = CAT_ORDER.indexOf(id); return i < 0 ? 99 : i; };
-const D = { products: [], requests: [], users: [], categories: [], coupons: [], deals: [], priv: {} };
+const D = { products: [], requests: [], users: [], categories: [], coupons: [], deals: [], priv: {}, orders: [] };
 let tab = "products", started = false;
 const imgCache = {};   // full photos of listings waiting for approval
 
@@ -80,6 +80,7 @@ function start() {
   onValue(ref(db, "products"), (s) => { D.products = list(s); draw(); });
   onValue(ref(db, "productPrivate"), (s) => { D.priv = s.val() || {}; draw(); }, () => {});   // sellers' private pickup addresses
   onValue(ref(db, "requests"), (s) => { D.requests = list(s); draw(); });
+  onValue(ref(db, "orders"), (s) => { D.orders = list(s); draw(); });
   onValue(ref(db, "categories"), (s) => { D.categories = list(s).sort((a, b) => catRank(a.id) - catRank(b.id) || (a.order ?? 0) - (b.order ?? 0)); draw(); });
   onValue(ref(db, "deals"), (s) => { D.deals = list(s).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); draw(); });
   onValue(ref(db, "coupons"), (s) => { D.coupons = list(s).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); draw(); });
@@ -143,11 +144,49 @@ function reqPrices(r, p) {
   return { web: isNaN(web) ? null : web, buyer: b, seller, est, del, final: b != null && del ? b + del.fee : null };
 }
 
+
+// One cart order: products (image, seller price, AMD Mart price), buyer + seller details and the price breakdown.
+function orderCard(o) {
+  const items = Object.values(o.items || {}), a = o.address || {}, buyer = userOf(o.buyerId);
+  const st = o.adminStatus || "pending", stTxt = { pending: "New", approved: "Confirmed", rejected: "Rejected" }[st] || st;
+  const first = items[0] ? items[0].title : "";
+  let sellerSum = 0, knownAll = true;
+  const rows = items.map((it) => {
+    const p = D.products.find((x) => x.id === it.productId) || {}, u = userOf(it.sellerId), pv = D.priv[it.productId] || {};
+    const sp = p.id ? sellerOf(p) : null; if (sp != null && !isNaN(sp)) sellerSum += sp; else knownAll = false;
+    const addr = [pv.houseNo, pv.address].filter(Boolean).map(esc).join(", ");
+    return `<div class="o-item">
+      ${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : '<div class="o-img o-noimg" style="width:72px;height:72px;flex:none">No image</div>'}
+      <div class="o-item-b"><b>${esc(it.title)}</b>
+        <div class="prices" style="margin:4px 0"><span><em>Seller's price</em><b>${sp != null && !isNaN(sp) ? money(sp) : "—"}</b></span><span><em>AMD Mart price</em><b>${money(it.price)}</b></span></div>
+        <small>Seller: <b>${esc(nameOf(it.sellerId))}</b>${u.phone ? ` · <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : ""}<br>📍 ${esc(it.area || p.area || "—")}${addr ? `<br>🏠 ${addr}${pv.landmark ? ` (Landmark: ${esc(pv.landmark)})` : ""}` : ""}</small>
+        <br>${waButton(u.phone, "seller", it.title)}</div></div>`;
+  }).join("");
+  const map = validCoords(a.lat, a.lng) ? ` <a href="https://www.google.com/maps?q=${a.lat},${a.lng}" target="_blank" rel="noopener noreferrer">📍 map</a>` : "";
+  return `<article class="order">
+    <div class="o-head"><div><b>Order #${esc(o.id.slice(-6).toUpperCase())}</b><br><small>${items.length} item${items.length === 1 ? "" : "s"}</small></div>
+      <div><span class="tag${st === "approved" ? " ok" : ""}">${esc(stTxt)}</span><br><small>${new Date(o.createdAt).toLocaleString()}</small></div></div>
+    <div class="o-items">${rows}</div>
+    <div class="o-people"><div><h4>Buyer</h4><b>${esc(nameOf(o.buyerId, o.buyerName))}</b><br>${buyer.phone ? `<a href="tel:${esc(buyer.phone)}">${esc(buyer.phone)}</a>` : '<span class="tag">No number</span>'}${buyer.college ? `<br><small>${esc(buyer.college)}</small>` : ""}${buyer.email ? `<br><small>${esc(buyer.email)}</small>` : ""}<br>${waButton(buyer.phone, "buyer", first)}</div>
+      <div><h4>Delivery address${a.label ? ` · ${esc(a.label)}` : ""}</h4><small>🏠 ${[a.houseNo, a.address].filter(Boolean).map(esc).join(", ")}<br>📍 ${esc(a.area || "—")}${map}${a.landmark ? `<br>Landmark: ${esc(a.landmark)}` : ""}</small></div></div>
+    ${o.note ? `<p class="o-msg"><small>“${esc(o.note)}”</small></p>` : ""}
+    <div class="prices">
+      <span><em>Seller's price${knownAll ? "" : " (some unknown)"}</em><b>${money(sellerSum)}</b></span>
+      <span><em>AMD Mart price (website)</em><b>${money(o.productTotal)}</b></span>
+      ${o.couponCode ? `<span><em>Coupon ${esc(o.couponCode)} (${o.couponType === "flat" ? "₹" + esc(o.couponValue) : esc(o.couponValue) + "%"} off)</em><b>−${money(o.couponDiscount)}</b></span>` : ""}
+      <span><em>Price after coupon${o.couponCode ? "" : " (no coupon)"}</em><b>${money(o.amountAfter)}</b></span>
+      <span><em>${o.deliveryType === "home" ? "Delivery (Uber Parcel)" : "Delivery (free pickup)"}</em><b>${money(o.deliveryFee || 0)}</b></span>
+      <span class="fin"><em>Final price</em><b class="buy">${money(o.finalTotal)}</b></span>
+    </div>
+    <div class="o-acts"><button data-oadm="${o.id}" data-ost="approved" ${st === "approved" ? "disabled" : ""}>Confirm</button><button class="red" data-oadm="${o.id}" data-ost="rejected" ${st === "rejected" ? "disabled" : ""}>Reject</button><button class="gray" data-odel="${o.id}">Delete</button></div>
+  </article>`;
+}
+
 function draw() {
   $("#stats").innerHTML = ["products", "requests", "users", "categories"]
-    .map((k) => `<div><b>${D[k].length}</b>${k === "requests" ? "orders" : k}</div>`).join("");
+    .map((k) => `<div><b>${k === "requests" ? D.requests.length + D.orders.length : D[k].length}</b>${k === "requests" ? "orders" : k}</div>`).join("");
   const name = (id) => nameOf(id);
-  const waiting = D.requests.filter((r) => (r.adminStatus || "pending") === "pending" && r.status !== "cancelled").length;
+  const waiting = D.requests.filter((r) => (r.adminStatus || "pending") === "pending" && r.status !== "cancelled").length + D.orders.filter((o) => (o.adminStatus || "pending") === "pending").length;
   const rt = document.querySelector('.tabs [data-t="requests"]'); if (rt) rt.textContent = waiting ? `Orders (${waiting} new)` : "Orders";
   const pendingList = D.products.filter((p) => p.approval === "pending");
   const at = document.querySelector('.tabs [data-t="approvals"]'); if (at) at.textContent = pendingList.length ? `Listing requests (${pendingList.length} new)` : "Listing requests";
@@ -227,6 +266,9 @@ function draw() {
         <div class="o-acts"><button data-areq="${r.id}" data-ast="approved" ${a === "approved" ? "disabled" : ""}>Verify</button><button class="red" data-areq="${r.id}" data-ast="rejected" ${a === "rejected" ? "disabled" : ""}>Reject</button><button class="done" data-deal="${r.id}" ${deal ? "disabled" : ""}>${deal ? "Deal done ✔" : "Deal done"}</button><button class="gray" data-delr="${r.id}">Delete</button></div>
       </article>`;
     }).join("") || "<p>No orders yet.</p>"}</div>`;
+    const ordersH = [...D.orders].sort((x, y) => y.createdAt - x.createdAt).map(orderCard).join("");
+    h = (ordersH ? `<div class="orders">${ordersH}</div>` : "") + (D.requests.length ? (ordersH ? '<h4 class="sub-h">Older single-product requests</h4>' : "") + h : "");
+    if (!h) h = "<p>No orders yet.</p>";
   } else if (tab === "users") {
     h = `<table><tr><th>Name</th><th>Phone</th><th>Email</th><th>College</th><th>Joined</th></tr>${D.users.map((u) =>
       `<tr><td>${esc(u.name)}</td><td>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : "—"}</td><td>${esc(u.email || "")}</td><td>${esc(u.college || "")}</td><td>${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join("")}</table>`;
@@ -353,6 +395,14 @@ document.addEventListener("click", run(async (e) => {
     const p = D.products.find((x) => x.id === t.dataset.appr);
     if (p) await setProductApproval(p.id, t.dataset.state, p.sellerId, p.title);
   }
+  else if (t.dataset.oadm) {
+    const o = D.orders.find((x) => x.id === t.dataset.oadm);
+    if (o) {
+      await update(ref(db, `orders/${o.id}`), { adminStatus: t.dataset.ost, adminUpdatedAt: Date.now() });
+      try { await notify(o.buyerId, "order", t.dataset.ost === "approved" ? "Order confirmed" : "Order rejected", t.dataset.ost === "approved" ? "AMD Mart confirmed your order. We will contact you shortly." : "Sorry, AMD Mart could not accept your order.", {}); } catch (_) {}
+    }
+  }
+  else if (t.dataset.odel) { if (confirm("Delete this order?")) await remove(ref(db, `orders/${t.dataset.odel}`)); }
   else if (t.dataset.ver) await verifyProduct(t.dataset.ver, t.dataset.val === "true");
   else if (t.dataset.editp) openEdit(t.dataset.editp);
   else if (t.dataset.deal) openDeal(t.dataset.deal);
