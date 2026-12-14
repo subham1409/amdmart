@@ -1,7 +1,7 @@
 // admin.js — admin UI. This is only a convenience layer: every action is enforced by
 // database.rules.json (admins/<uid> must exist), so editing this file grants nothing.
 import { db } from "../firebase.js";
-import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=15";
+import { onUser, login, logout, isAdmin, seedCategories, verifyProduct, setAdminStatus, setProductApproval, getProductImages, createCoupon, setCouponActive, deleteCoupon } from "../amdmart-db.js?v=16";
 import { ref, onValue, remove, set, get, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const $ = (s) => document.querySelector(s);
@@ -11,6 +11,7 @@ const CAT_ORDER = ["shoes-clothes", "projects", "hostel", "traditional", "access
 const catRank = (id) => { const i = CAT_ORDER.indexOf(id); return i < 0 ? 99 : i; };
 const D = { products: [], requests: [], users: [], categories: [], coupons: [], deals: [], priv: {} };
 let tab = "products", started = false;
+const imgCache = {};   // full photos of listings waiting for approval
 
 const list = (snap) => { const a = []; snap.forEach((c) => { a.push({ id: c.key, ...c.val() }); }); return a; };
 const run = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert(e.message); } };
@@ -148,10 +149,37 @@ function draw() {
   const name = (id) => nameOf(id);
   const waiting = D.requests.filter((r) => (r.adminStatus || "pending") === "pending" && r.status !== "cancelled").length;
   const rt = document.querySelector('.tabs [data-t="requests"]'); if (rt) rt.textContent = waiting ? `Orders (${waiting} new)` : "Orders";
+  const pendingList = D.products.filter((p) => p.approval === "pending");
+  const at = document.querySelector('.tabs [data-t="approvals"]'); if (at) at.textContent = pendingList.length ? `Listing requests (${pendingList.length} new)` : "Listing requests";
   let h = "";
-  if (tab === "products") {
+  if (tab === "approvals") {
+    const rejected = D.products.filter((p) => p.approval === "rejected");
+    const mk = (p) => {
+      const pv = D.priv[p.id] || {}, u = userOf(p.sellerId), pr = p.price != null ? Number(p.price) : null;
+      const sv = sellerOf(p), seller = sv != null && !isNaN(sv) ? sv : null;
+      const imgs = imgCache[p.id] || (p.thumb ? [p.thumb] : []);
+      if (!imgCache[p.id] && !imgCache["_" + p.id]) { imgCache["_" + p.id] = 1; getProductImages(p.id).then((l) => { if (l.length) { imgCache[p.id] = l; draw(); } }).catch(() => {}); }
+      const mapL = validCoords(p.lat, p.lng) ? ` <a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener noreferrer">📍 map</a>` : "";
+      const addr = [pv.houseNo, pv.address].filter(Boolean).map(esc).join(", ");
+      const cat = (D.categories.find((c) => c.id === p.category) || {}).name || p.category || "";
+      return `<article class="order">
+        <div class="o-head"><div><b>${esc(p.title)}</b><br><small>${esc(cat)} · ${esc(p.condition || "")}</small></div><div><span class="tag">${p.approval === "rejected" ? "Rejected" : "Waiting"}</span><br><small>${new Date(p.createdAt).toLocaleString()}</small></div></div>
+        <div class="o-gal">${imgs.length ? imgs.map((s) => `<img class="o-img" src="${esc(s)}" alt="">`).join("") : '<div class="o-img o-noimg">No image</div>'}</div>
+        <div class="prices">
+          <span><em>Seller's price</em><b>${seller != null ? money(seller) : "—"}</b></span>
+          <span><em>Website price (AMD Mart)</em><b class="buy">${pr != null ? money(pr) : "—"}</b></span>
+          ${p.originalPrice && p.originalPrice !== p.price ? `<span><em>MRP</em><b>${money(p.originalPrice)}</b></span>` : ""}
+        </div>
+        ${p.description ? `<p class="o-msg"><small>${esc(p.description)}</small></p>` : ""}
+        <div class="o-people"><div><h4>Seller</h4><b>${esc(nameOf(p.sellerId))}</b><br>${u.phone ? `<a href="tel:${esc(u.phone)}">${esc(u.phone)}</a>` : '<span class="tag">No number</span>'}
+          <br><small>📍 ${esc(p.area || p.location || "—")}${mapL}</small>${addr ? `<br><small>🏠 ${addr}${pv.landmark ? `<br>Landmark: ${esc(pv.landmark)}` : ""}</small>` : ""}${u.college ? `<br><small>${esc(u.college)}</small>` : ""}</div></div>
+        <div class="o-acts"><button class="done" data-appr="${p.id}" data-state="approved">Accept</button>${p.approval === "rejected" ? "" : `<button class="red" data-appr="${p.id}" data-state="rejected">Reject</button>`}<button class="edit" data-editp="${p.id}">Edit</button></div>
+      </article>`;
+    };
+    h = `<div class="orders">${[...pendingList, ...rejected].sort((x, y) => (x.approval === "rejected") - (y.approval === "rejected") || y.createdAt - x.createdAt).map(mk).join("") || "<p>No listings waiting for approval.</p>"}</div>`;
+  } else if (tab === "products") {
     h = `<table><tr><th>Title</th><th>Price</th><th>Category</th><th>Seller</th><th>Status</th><th>Verified</th><th></th></tr>${D.products.map((p) =>
-      `<tr><td>${esc(p.title)}</td><td>₹${p.price}${p.originalPrice && p.originalPrice !== p.price ? `<br><small>MRP ₹${p.originalPrice}</small>` : ""}</td><td>${esc((D.categories.find((c) => c.id === p.category) || {}).name || p.category)}</td><td>${esc(name(p.sellerId))}</td><td><span class="tag">${p.status}</span></td>
+      `<tr><td>${esc(p.title)}${p.approval === "pending" ? ' <span class="tag">Waiting</span>' : p.approval === "rejected" ? ' <span class="tag">Rejected</span>' : ""}</td><td>₹${p.price}${p.originalPrice && p.originalPrice !== p.price ? `<br><small>MRP ₹${p.originalPrice}</small>` : ""}</td><td>${esc((D.categories.find((c) => c.id === p.category) || {}).name || p.category)}</td><td>${esc(name(p.sellerId))}</td><td><span class="tag">${p.status}</span></td>
       <td>${p.verified ? "✔" : "—"}</td><td><button class="edit" data-editp="${p.id}">Edit</button><button data-ver="${p.id}" data-val="${!p.verified}">${p.verified ? "Unverify" : "Verify"}</button><button class="red" data-delp="${p.id}">Delete</button></td></tr>`).join("")}</table>`;
   } else if (tab === "requests") {
     // One person's block: name, phone, address (saved area), plus the WhatsApp button
@@ -321,6 +349,10 @@ document.addEventListener("input", (e) => { if (e.target.closest("#dl-f")) previ
 document.addEventListener("click", run(async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.t) { tab = t.dataset.t; document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b === t)); draw(); }
+  else if (t.dataset.appr) {
+    const p = D.products.find((x) => x.id === t.dataset.appr);
+    if (p) await setProductApproval(p.id, t.dataset.state, p.sellerId, p.title);
+  }
   else if (t.dataset.ver) await verifyProduct(t.dataset.ver, t.dataset.val === "true");
   else if (t.dataset.editp) openEdit(t.dataset.editp);
   else if (t.dataset.deal) openDeal(t.dataset.deal);

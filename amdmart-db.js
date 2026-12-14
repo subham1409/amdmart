@@ -305,7 +305,7 @@ export async function addProduct(data, files = []) {
     area: data.area || data.location || "",
     ...(Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng)) ? { lat: Number(data.lat), lng: Number(data.lng) } : {}),
     thumb: done[0]?.thumb || "", imageCount: full.length,
-    sellerId: me, verified: false, status: "active", createdAt: Date.now()
+    sellerId: me, verified: false, status: "active", approval: "pending", createdAt: Date.now()
   });
   // product must exist first: the image rules check the product's owner. One write for all photos.
   if (full.length) await update(ref(db, `productImages/${pid}`), Object.fromEntries(full.map((d, i) => [i, d])));
@@ -354,12 +354,21 @@ export function listenProducts(cb, opts = {}, onError) {
   else if (opts.category) q = query(q, orderByChild("category"), equalTo(opts.category));
   else if (opts.limit) q = query(q, orderByChild("createdAt"), limitToLast(opts.limit));   // only the newest N products
   return onValue(q, (s) =>
-    cb(toList(s).filter((p) => p.status === "active" || opts.sellerId)
+    // the public site only shows approved products (older products without the field count as approved); sellers still see their own
+    cb(toList(s).filter((p) => opts.sellerId || (p.status === "active" && (p.approval == null || p.approval === "approved")))
       .sort((a, b) => b.createdAt - a.createdAt), s.size), (err) => { console.error(err); if (onError) onError(err); });
 }
 export async function getProduct(pid) {
   const s = await get(ref(db, `products/${pid}`));
   return s.exists() ? { id: pid, ...s.val() } : null;
+}
+// Admin-only (rules enforce it): accept / reject a new listing and tell the seller.
+export async function setProductApproval(pid, state, sellerId, title) {
+  await update(ref(db, `products/${pid}`), { approval: state, updatedAt: Date.now() });
+  if (sellerId) {
+    const ok = state === "approved";
+    try { await notify(sellerId, "listing", ok ? "Your product is live!" : "Listing not approved", title || "", {}); } catch (_) {}
+  }
 }
 // Admin-only (rules enforce it)
 export const verifyProduct = (pid, v = true) => update(ref(db, `products/${pid}`), { verified: v });

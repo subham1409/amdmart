@@ -6,7 +6,7 @@ import {
   setRequestStatus, listenMyRequests, listenNotifications, markNotificationRead, saveLocationPref, getLocationPref, getPickupAddress,
   getMyPhone, savePhone, updateMyProfile, changeEmail, syncEmail, checkCoupon, normCoupon,
   googleSignIn, completeGoogleProfile, enablePush, listenPush
-} from "./amdmart-db.js?v=15";
+} from "./amdmart-db.js?v=16";
 import { areaDistance } from "./distances.js";
 
 const $ = (s) => document.querySelector(s);
@@ -339,7 +339,7 @@ function card(p) {
   return `<div class="card" data-open="${p.id}">
     <div class="imgw"><div class="img" style="background-image:url('${esc(img)}')"></div>
     ${p.status === "sold" ? '<div class="sold">SOLD</div>' : ""}
-    ${p.verified ? '<span class="ver">Verified</span>' : ""}
+    ${p.approval === "pending" ? '<span class="ver pend">Waiting for approval</span>' : p.approval === "rejected" ? '<span class="ver pend rej">Not approved</span>' : p.verified ? '<span class="ver">Verified</span>' : ""}
     <button class="heart ${S.favs.includes(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="Favourite">${ic("heart")}</button></div>
     <div class="info"><div class="t">${esc(p.title)}</div>
     <div class="price">₹${Number(p.price).toLocaleString("en-IN")}${p.originalPrice > p.price ? `<s>₹${Number(p.originalPrice).toLocaleString("en-IN")}</s>` : ""}</div>
@@ -570,7 +570,7 @@ function phoneDialog(onDone) {
 const CLOTH_CATS = ["shoes-clothes", "traditional"];   // categories that ask for male/female + size
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let LOGO_URL = "https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg";
+let LOGO_URL = "https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg";
 async function postDialog() {
   if (!need()) return;
   if (!(await getMyPhone())) return phoneDialog(postDialog);
@@ -652,9 +652,9 @@ async function postDialog() {
     try {
       await Promise.all([addProduct(d, [...f.images.files]), sleep(3200)]);   // show the animation for at least ~3 seconds
     } catch (err) { ov.remove(); $("#post-btn")?.removeAttribute("disabled"); throw err; }
-    ov.classList.add("done"); ov.querySelector("p").textContent = "Your product is live!";
+    ov.classList.add("done"); ov.querySelector("p").textContent = "Sent for approval!";
     await sleep(1300);
-    ov.remove(); dlgEl.close(); toast("Product published!");
+    ov.remove(); dlgEl.close(); toast("Sent for approval — it will appear on the website once the admin accepts it.");
   });
 }
 // Full-screen "publishing" animation with the AMD Mart logo (lives inside the dialog so it sits above it)
@@ -883,6 +883,7 @@ const dots = (n) => n > 1 ? Array.from({ length: n }, (_, i) => `<i class="${i ?
 async function detail(id) {
   const p = S.products.find((x) => x.id === id) || S.mine.find((x) => x.id === id) || extraProds.get(id) || await getProduct(id).catch(() => null);
   if (!p) return;
+  if ((p.approval === "pending" || p.approval === "rejected") && !(S.user && S.user.uid === p.sellerId) && !S.admin) return;   // not approved yet
   detailP = p; detailImgs = p.thumb ? [p.thumb] : [];
   const own = S.user && S.user.uid === p.sellerId, myReq = own ? null : activeReq(id);
   // Opens instantly (thumbnail + info); full photos and seller name fill in a moment later.

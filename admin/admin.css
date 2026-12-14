@@ -79,3 +79,7 @@ tfoot td{font-weight:700;background:#f3f6f8;border-top:2px solid #d5dbe1}
 .order .prices small{color:#777;margin-top:2px}
 .o-acts{display:flex;flex-wrap:wrap;gap:6px}.o-acts button{padding:6px 12px;font-size:12px}
 @media(max-width:700px){.orders{grid-template-columns:1fr}}
+
+/* ===== Listing requests: photo strip ===== */
+.o-gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}
+.o-gal .o-img{flex:0 0 100%;scroll-snap-align:start;height:220px}

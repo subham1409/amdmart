@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AMD Mart – Admin</title>
-<link rel="icon" href="https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg">
-<link rel="stylesheet" href="admin.css?v=15">
+<link rel="icon" href="https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg">
+<link rel="stylesheet" href="admin.css?v=16">
 </head>
 <body>
-<header><div class="brand"><img src="https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg" alt=""><h1>AMD <span>Mart</span> Admin</h1></div><div><a href="../index.html">← Store</a> <button id="out" class="hidden">Logout</button></div></header>
+<header><div class="brand"><img src="https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg" alt=""><h1>AMD <span>Mart</span> Admin</h1></div><div><a href="../index.html">← Store</a> <button id="out" class="hidden">Logout</button></div></header>
 
 <section id="login" class="box hidden">
   <h2>Admin Login</h2>
@@ -17,7 +17,7 @@
 <p id="denied" class="box hidden">⛔ This account is not an admin. Admins are added manually in the Firebase Console at <code>admins/&lt;uid&gt;: true</code>.</p>
 
 <main id="panel" class="hidden">
-  <nav class="tabs"><button data-t="products" class="on">Products</button><button data-t="requests">Orders</button><button data-t="users">Users</button><button data-t="categories">Categories</button><button data-t="coupons">Coupons</button><button data-t="income">Income</button></nav>
+  <nav class="tabs"><button data-t="approvals">Listing requests</button><button data-t="products" class="on">Products</button><button data-t="requests">Orders</button><button data-t="users">Users</button><button data-t="categories">Categories</button><button data-t="coupons">Coupons</button><button data-t="income">Income</button></nav>
   <div id="stats" class="stats"></div>
   <div id="content" class="box"></div>
 </main>
@@ -67,6 +67,6 @@
     <div class="acts"><button type="button" class="gray" id="dl-cancel">Cancel</button><button>Save deal</button></div>
   </form>
 </dialog>
-<script type="module" src="admin.js?v=15"></script>
+<script type="module" src="admin.js?v=16"></script>
 </body>
 </html>

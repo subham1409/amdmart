@@ -2,6 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Instagram / Facebook in-app browser: try to hand the site over to Chrome (runs once per visit) */
+(function () {
+  try {
+    var ua = navigator.userAgent || "";
+    if (!/Instagram|FBAN|FBAV|FB_IAB/i.test(ua)) return;
+    if (/[?&]ext=1/.test(location.search) || sessionStorage.getItem("amd_ext")) return;
+    sessionStorage.setItem("amd_ext", "1");
+    var host = location.host, path = location.pathname + location.search + location.hash;
+    if (/Android/i.test(ua)) {
+      var back = encodeURIComponent(location.protocol + "//" + host + location.pathname + (location.search ? location.search + "&ext=1" : "?ext=1") + location.hash);
+      location.replace("intent://" + host + path + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + back + ";end");
+    } else if (/iPhone|iPad|iPod/i.test(ua)) {
+      location.href = "googlechromes://" + host + path;
+    }
+  } catch (_) {}
+})();
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#6c7a89" media="(prefers-color-scheme: light)">
@@ -17,12 +36,12 @@
 <meta property="og:title" content="AMD Mart - Buy &amp; Sell Products Among Ahmedabad Students">
 <meta property="og:description" content="AMD Mart is a student-to-student marketplace in Ahmedabad. Buy and sell used books, hostel essentials, shoes and clothes, projects, traditional wear and IoT components near your college.">
 <meta property="og:url" content="https://amdmart.com/">
-<meta property="og:image" content="https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg">
+<meta property="og:image" content="https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg">
 <meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="AMD Mart - Buy &amp; Sell Products Among Ahmedabad Students">
 <meta name="twitter:description" content="AMD Mart is a student-to-student marketplace in Ahmedabad. Buy and sell used books, hostel essentials, shoes and clothes, projects, traditional wear and IoT components near your college.">
-<meta name="twitter:image" content="https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg">
+<meta name="twitter:image" content="https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,7 +51,7 @@
       "@id": "https://amdmart.com/#organization",
       "name": "AMD Mart",
       "url": "https://amdmart.com/",
-      "logo": "https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg",
+      "logo": "https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg",
       "description": "AMD Mart is a student-to-student marketplace in Ahmedabad. Buy and sell used books, hostel essentials, shoes and clothes, projects, traditional wear and IoT components near your college.",
       "areaServed": {
         "@type": "City",
@@ -56,8 +75,8 @@
   ]
 }
 </script>
-<link rel="icon" href="https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg">
-<link rel="apple-touch-icon" href="https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg">
+<link rel="icon" href="https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg">
+<link rel="apple-touch-icon" href="https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AMD Mart">
@@ -542,6 +561,11 @@ dialog.full{overflow-x:hidden}
 .brand .loc-pill .ic{width:12px;height:12px;color:var(--o)}
 .brand .loc-pill .chev{width:11px;height:11px}
 .brand .loc-pill span{max-width:150px}
+/* header name colours */
+.brand .brand-t h1{color:#2f6fe4}
+.brand .brand-t h1 span{color:#f08a1c}
+@media(prefers-color-scheme:dark){.brand .brand-t h1{color:#5b9bff}.brand .brand-t h1 span{color:#ffa94d}}
+.ver.pend{background:#f08a1c;color:#fff}.ver.pend.rej{background:#c2453b}
 </style>
 </head>
 <body>
@@ -579,7 +603,7 @@ dialog.full{overflow-x:hidden}
 <div id="app">
   <div id="cat-bg" aria-hidden="true"></div>
   <header class="top">
-    <div class="brand"><img class="amd-logo" src="https://i.ibb.co/235Z6TJv/amdmart-logo-square-1x1.jpg" alt="AMD Mart logo"><div class="brand-t"><h1>AMD <span>Mart</span></h1><button id="loc-btn" class="loc-pill" aria-label="Change location" title="Change location"><svg class="ic"><use href="#i-pin"/></svg><span id="loc-name">Select area</span><svg class="ic chev"><use href="#i-chev"/></svg></button></div></div>
+    <div class="brand"><img class="amd-logo" src="https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg" alt="AMD Mart logo"><div class="brand-t"><h1>AMD <span>Mart</span></h1><button id="loc-btn" class="loc-pill" aria-label="Change location" title="Change location"><svg class="ic"><use href="#i-pin"/></svg><span id="loc-name">Select area</span><svg class="ic chev"><use href="#i-chev"/></svg></button></div></div>
     <div class="top-r">
       <button id="fav-btn" class="icon-btn" aria-label="Liked products" title="Liked products"><svg class="ic"><use href="#i-heart"/></svg><i id="fav-count" class="dot cnt hidden"></i></button>
       <button id="bell" class="icon-btn" aria-label="Notifications"><svg class="ic"><use href="#i-bell"/></svg><i id="dot" class="dot cnt hidden"></i></button>
@@ -656,6 +680,82 @@ dialog.full{overflow-x:hidden}
 <a id="ig" class="ig hidden" href="https://www.instagram.com/amdmart.in?srtk=N2luOG1lNnBpYTM0" target="_blank" rel="noopener" aria-label="Follow AMD Mart on Instagram for deals updates" title="Follow for deals update"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" class="dotf"/></svg><span class="ig-t">Follow for<br>deals update</span></a>
 <dialog id="dlg"><button class="x" id="x" aria-label="Close">✕</button><div id="dlg-body"></div></dialog>
 <div id="toast" class="toast hidden"></div>
-<script type="module" src="script.js?v=31"></script>
+<script type="module" src="script.js?v=32"></script>
+
+<!-- ===== Cookie notice (shown on first visit, remembered for 12 months) ===== -->
+<style>
+#ck{position:fixed;left:0;right:0;bottom:0;z-index:100000;display:none;justify-content:center;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#ck.on{display:flex}
+#ck .ck-b{pointer-events:auto;width:100%;max-width:560px;max-height:86vh;overflow:auto;background:#fff;color:#354252;border:1px solid #dce3ea;border-radius:18px;box-shadow:0 12px 40px #35425240;padding:16px 16px 14px;font-family:system-ui,"Segoe UI",sans-serif;font-size:13.5px;line-height:1.5;animation:ckUp .35s ease}
+@keyframes ckUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+#ck h3{font-size:16px;margin:0 0 4px;color:inherit}
+#ck p{margin:4px 0}
+#ck .ck-d{display:none;margin-top:10px;border-top:1px solid #dce3ea;padding-top:10px}
+#ck .ck-d.on{display:block}
+#ck h4{font-size:13px;margin:10px 0 4px;color:inherit}
+#ck table{width:100%;border-collapse:collapse;font-size:12px}
+#ck th,#ck td{text-align:left;vertical-align:top;padding:6px 6px;border-bottom:1px solid #e6ebf0}
+#ck th{background:#f3f5f8}
+#ck ul{margin:4px 0 0 18px;padding:0}
+#ck li{margin:3px 0}
+#ck .ck-a{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#ck button{font:inherit;font-weight:700;cursor:pointer;border-radius:10px;padding:10px 16px;border:0}
+#ck .ck-ok{flex:1 1 120px;background:linear-gradient(135deg,#6c7a89,#354252);color:#fff}
+#ck .ck-more{flex:1 1 120px;background:#eef1f4;color:#354252}
+@media(prefers-color-scheme:dark){
+#ck .ck-b{background:#1b222b;color:#e8edf2;border-color:#2c3642;box-shadow:0 12px 40px #0009}
+#ck .ck-d,#ck th,#ck td{border-color:#2c3642}#ck th{background:#232c37}
+#ck .ck-more{background:#2a3440;color:#e8edf2}}
+</style>
+<div id="ck" role="dialog" aria-live="polite" aria-label="Cookie notice">
+  <div class="ck-b">
+    <h3>🍪 Cookies &amp; your privacy</h3>
+    <p>AMD Mart uses cookies and similar browser storage to keep you signed in, remember your cart and area, and make the site work. We do <b>not</b> use advertising or tracking cookies.</p>
+    <div class="ck-d" id="ck-d">
+      <h4>What we store on your device</h4>
+      <div style="overflow-x:auto"><table>
+        <tr><th>Name</th><th>What it does</th><th>How long</th></tr>
+        <tr><td>Firebase sign-in session</td><td>Keeps you logged in on this browser (essential).</td><td>Until you tap Logout or clear browser data</td></tr>
+        <tr><td><code>amd_cart</code></td><td>Remembers the items in your cart.</td><td>Until you remove them or clear browser data</td></tr>
+        <tr><td><code>amdmart.loc</code></td><td>Remembers your selected area so we can show nearby products and delivery estimates.</td><td>Until you change it or clear browser data</td></tr>
+        <tr><td><code>amdmart.cookieOk</code></td><td>Remembers that you saw this notice.</td><td>12 months</td></tr>
+        <tr><td><code>amd_ext</code></td><td>Stops the “open in Chrome” redirect from repeating (only inside Instagram / Facebook browsers).</td><td>This visit only</td></tr>
+      </table></div>
+      <h4>Data kept in your account (not on your device)</h4>
+      <ul>
+        <li>Your name, email, phone number and college, so buyers, sellers and the admin can complete orders.</li>
+        <li>Your saved area, and the pickup address you enter when selling. Buyers never see a seller's exact address; only the AMD Mart admin does.</li>
+        <li>A notification token, only if you allow notifications in your browser.</li>
+      </ul>
+      <h4>Third parties</h4>
+      <ul>
+        <li><b>Google Firebase</b> provides sign-in, Google sign-in, the database and notifications, and may set its own cookies.</li>
+        <li>Product and logo images are loaded from ImgBB (<code>i.ibb.co</code>).</li>
+      </ul>
+      <h4>What we don't do</h4>
+      <ul>
+        <li>No advertising, analytics or tracking cookies.</li>
+        <li>We never sell your data.</li>
+      </ul>
+      <h4>Your choices</h4>
+      <p>You can clear cookies and site data in your browser settings at any time, or tap Logout. If you block storage completely, login, cart and area will not work.</p>
+    </div>
+    <div class="ck-a"><button class="ck-more" id="ck-more" type="button">View details</button><button class="ck-ok" id="ck-ok" type="button">Accept</button></div>
+  </div>
+</div>
+<script>
+(function () {
+  var K = "amdmart.cookieOk", box = document.getElementById("ck");
+  if (!box) return;
+  try { var t = Number(localStorage.getItem(K)); if (t && Date.now() - t < 365 * 864e5) return; } catch (_) {}
+  box.classList.add("on");
+  var d = document.getElementById("ck-d"), m = document.getElementById("ck-more");
+  m.onclick = function () { var on = d.classList.toggle("on"); m.textContent = on ? "Hide details" : "View details"; };
+  document.getElementById("ck-ok").onclick = function () {
+    try { localStorage.setItem(K, String(Date.now())); } catch (_) {}
+    box.classList.remove("on");
+  };
+})();
+</script>
 </body>
 </html>
