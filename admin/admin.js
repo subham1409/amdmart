@@ -137,6 +137,9 @@ function reqPrices(r, p) {
 }
 
 
+// Orders are collapsed (header + product photos); the ones the admin opened stay open when the list refreshes.
+const openOrders = new Set();
+document.addEventListener("toggle", (e) => { const d = e.target; if (d && d.dataset && d.dataset.oid) { if (d.open) openOrders.add(d.dataset.oid); else openOrders.delete(d.dataset.oid); } }, true);
 // Round WhatsApp button: opens the person's chat directly.
 function waIcon(phone, role, product) {
   const num = waNumber(phone);
@@ -181,10 +184,12 @@ function orderCard(o) {
       bySeller.size > 1 ? `<small class="pp-u">📦 ${esc(list.map((x) => x.it.title).join(", "))}</small>` : "");
   }).join("");
   const baddr = [a.houseNo, a.address].filter(Boolean).map(esc).join(", ") + (a.landmark ? ` <em>(Landmark: ${esc(a.landmark)})</em>` : "");
-  return `<article class="order">
+  return `<details class="order ord-d" data-oid="${o.id}"${openOrders.has(o.id) ? " open" : ""}><summary>
     <div class="o-head"><div><b>Order #${esc(o.id.slice(-6).toUpperCase())}</b><br><small>${items.length} item${items.length === 1 ? "" : "s"}</small></div>
       <div><span class="tag${st === "approved" || st === "done" ? " ok" : ""}">${esc(stTxt)}</span><br><small>${new Date(o.createdAt).toLocaleString()}</small></div></div>
     <div class="o-items">${rows}</div>
+    <div class="o-sum"><b>${money(o.finalTotal)}</b><span class="o-more"><span class="m-o">View full order</span><span class="m-c">Hide details</span> ▾</span></div></summary>
+    <div class="o-body">
     <div class="o-people">${party("Buyer", nameOf(o.buyerId, o.buyerName), buyer.college, buyer.phone, "buyer", first, a.area, baddr, mapUrl(a.lat, a.lng), a.label ? `<small class="pp-u">🏷 ${esc(a.label)} address</small>` : "")}${sellers}</div>
     ${o.note ? `<p class="o-msg"><small>“${esc(o.note)}”</small></p>` : ""}
     <div class="prices">
@@ -196,7 +201,7 @@ function orderCard(o) {
       <span class="fin"><em>Final price</em><b class="buy">${money(o.finalTotal)}</b></span>
     </div>
     <div class="o-acts"><button data-oadm="${o.id}" data-ost="approved" ${st !== "pending" ? "disabled" : ""}>Confirm</button><button class="done" data-odone="${o.id}" ${st === "done" ? "disabled" : ""}>${st === "done" ? "Deal done ✔" : "Deal done"}</button><button class="red" data-oadm="${o.id}" data-ost="rejected" ${st === "rejected" || st === "done" ? "disabled" : ""}>Reject</button><button class="gray" data-odel="${o.id}">Delete</button></div>
-  </article>`;
+  </div></details>`;
 }
 
 // "Deal done" on a cart order: the buyer sees it, income is recorded per product, products are marked sold.

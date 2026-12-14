@@ -128,3 +128,19 @@ img{max-width:100%}
 }
 @media(max-width:430px){.row2{grid-template-columns:1fr}dialog#ed,dialog#dl{padding:14px;width:94vw}.o-people{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* ===== collapsed order cards: tap to open the whole order ===== */
+.order.ord-d{display:block;padding:12px 14px}
+.ord-d>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:10px;-webkit-tap-highlight-color:transparent}
+.ord-d>summary::-webkit-details-marker{display:none}
+.ord-d .o-items{flex-direction:row;flex-wrap:wrap;gap:8px 12px}
+.ord-d .o-item{flex:1 1 150px;min-width:0;border-top:0;padding:0}
+.ord-d .o-item>img,.ord-d .o-thumb{width:56px;height:56px}
+.ord-d .o-item-b b{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.o-sum{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}
+.o-more{font-size:12px;font-weight:700;color:var(--o);white-space:nowrap}
+.o-more .m-c,.ord-d[open] .o-more .m-o{display:none}.ord-d[open] .o-more .m-c{display:inline}
+.ord-d[open]{grid-column:1/-1}
+.ord-d[open]>summary .o-more{opacity:.8}
+.o-body{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #e3e8ed}
+.ord-d:not([open]):hover{box-shadow:0 4px 14px #35425226}
