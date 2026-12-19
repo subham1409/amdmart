@@ -681,7 +681,6 @@ async function postDialog() {
     if (!String(d.address || "").trim()) throw new Error("Please enter your full address.");
     if (!sellLoc) throw new Error("Please share your current location first.");
     d.lat = sellLoc.lat; d.lng = sellLoc.lng;
-    d.sellerPrice = Number(d.price);   // seller's own price, kept for admin reports
     $("#post-btn").disabled = true;
     const ov = publishOverlay();
     try {
@@ -744,7 +743,6 @@ const cartLines = () => cart.map((x) => ({ ...x, p: prodOf(x.id) })).filter((l) 
 const cartTotal = (lines) => lines.reduce((t, l) => t + Number(l.p.price) * l.qty, 0);
 
 /* delivery: free pickup, or Uber Parcel booked by AMD Mart */
-// 1-4 km: minimum ₹50.  Over 4 km: ₹10.50 per km, rounded to the nearest rupee (never below ₹50).
 const deliveryFee = (km) => (km <= 4 ? 50 : Math.max(50, Math.round(10.5 * km + 1e-9)));
 function sellerPoint(p) {
   if (validCoords(p.lat, p.lng)) return { lat: p.lat, lng: p.lng };
@@ -753,7 +751,6 @@ function sellerPoint(p) {
 }
 function buyerPoint() { return C.lat != null ? { lat: C.lat, lng: C.lng } : null; }
 const locOk = () => C.lat != null;   // live location is compulsory
-// One Uber Parcel ride per seller, so the fee is worked out per seller and added up.
 function deliveryCalc(lines) {
   const bp = buyerPoint();
   if (!bp) return { ok: false, why: "buyer" };
@@ -777,12 +774,10 @@ const mapsLink = () => `https://www.google.com/maps?q=${C.lat},${C.lng}`;
 function shipHtml(lines, m) {
   if (!locOk()) return '<p class="hint">Share your location above to see the delivery options.</p>';
   const d = m.del;
-  const homeTxt = d.ok
-    ? `${rs(d.total)}${d.rows.length > 1 ? `<small>${d.rows.map((r) => `${esc(r.area)} ≈ ${r.km} km · ${rs(r.fee)}`).join("<br>")}</small>` : `<small>≈ ${d.rows[0].km} km from the seller</small>`}`
-    : `<small>${d.why === "seller" ? "Seller location is missing, so the fee can't be worked out. Choose free pickup." : "Share your location to see the fee."}</small>`;
+  const homeTxt = d.ok ? '' : `<small>${d.why === "seller" ? "Delivery isn't available for this order. Choose free pickup." : "Share your location to see the fee."}</small>`;
   return `<h4>Delivery option</h4>
     <label class="opt ${C.ship === "pickup" ? "on" : ""}"><input type="radio" name="ship" data-ship="pickup" ${C.ship === "pickup" ? "checked" : ""}><span><b>Free Pickup from Seller</b><em>₹0</em><small>You collect the product directly from the seller.</small></span></label>
-    <label class="opt ${C.ship === "home" ? "on" : ""} ${d.ok ? "" : "off"}"><input type="radio" name="ship" data-ship="home" ${C.ship === "home" ? "checked" : ""} ${d.ok ? "" : "disabled"}><span><b>Home Delivery via Uber Parcel</b><em>${d.ok ? rs(d.total) : ""}</em>${d.ok ? homeTxt.replace(rs(d.total), "") : homeTxt}</span></label>
+    <label class="opt ${C.ship === "home" ? "on" : ""} ${d.ok ? "" : "off"}"><input type="radio" name="ship" data-ship="home" ${C.ship === "home" ? "checked" : ""} ${d.ok ? "" : "disabled"}><span><b>Home Delivery via Uber Parcel</b><em>${d.ok ? rs(d.total) : ""}</em>${homeTxt}</span></label>
     ${C.ship === "home" ? '<p class="hint">Uber Parcel will be booked manually by AMD Mart after order confirmation. Delivery charges may be confirmed before dispatch.</p>' : ""}`;
 }
 function sumHtml(m) {

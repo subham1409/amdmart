@@ -300,14 +300,14 @@ async function prepare(file, wantThumb) {
   if (src.close) src.close();
   return { full, thumb };
 }
-// Every new listing is shown at the seller's price + 10%, then rounded UP to the next multiple of 10
-// (90 → 99 → 100, 60 → 66 → 70, 100 → 110). Integer maths, so there are no decimal surprises.
-// Done here so the seller never sees or does anything extra.
-export const MARKUP_PCT = 10;
+function listPrice(sellerPrice) {
+  const pct = sellerPrice < 500 ? 20 : 15;
+  return Math.ceil(sellerPrice * (100 + pct) / 1000) * 10;   // whole-number maths, always ends in 0
+}
 export async function addProduct(data, files = []) {
   const me = uid();
   const sellerPrice = Math.round(Number(data.price));
-  const price = Math.ceil(sellerPrice * (100 + MARKUP_PCT) / 1000) * 10;
+  const price = listPrice(sellerPrice);
   if (!(price >= 0) || price > 10000000) throw new Error("Enter a valid price.");
   const pid = push(ref(db, "products")).key;
   const picks = [...files].slice(0, 3);
@@ -315,7 +315,7 @@ export async function addProduct(data, files = []) {
   const full = done.map((d) => d.full);
   await set(ref(db, `products/${pid}`), {
     title: data.title, description: data.description || "",
-    price, sellerPrice,   // seller's own price (before the +10%), used by the admin Requests/Income tabs
+    price, sellerPrice,
     originalPrice: Number(data.originalPrice || price),
     category: data.category, condition: data.condition || "Used",
     ...(data.gender ? { gender: String(data.gender) } : {}), ...(data.size ? { size: String(data.size) } : {}),
