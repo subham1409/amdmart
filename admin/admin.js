@@ -87,11 +87,15 @@ function start() {
   onValue(ref(db, "users"), (s) => { D.users = list(s); draw(); });   // phone / email / location are fetched only for people actually shown
 }
 
-// The storefront adds a 10% fee when a product is listed, so if the seller's own price wasn't saved, work it back from the listed price.
-const SITE_FEE = 10;
-const sellerOf = (p) => (p.sellerPrice != null ? Number(p.sellerPrice) : p.price != null ? Math.round(Number(p.price) / (1 + SITE_FEE / 100)) : null);
+// If the seller's own price wasn't saved, work it back from the listed price (same tiers as the storefront).
+const sellerOf = (p) => {
+  if (p.sellerPrice != null) return Number(p.sellerPrice);
+  if (p.price == null) return null;
+  const L = Number(p.price), low = Math.round(L / 1.2);
+  return low < 500 ? low : Math.round(L / 1.15);
+};
 const money = (n) => "₹" + (Math.round(Number(n) * 100) / 100).toLocaleString("en-IN");
-/* ---------- delivery estimate (same rule as the storefront: Uber Parcel, min ₹50, ₹10.50/km over 4 km) ---------- */
+/* ---------- delivery estimate ---------- */
 const AREAS = [
   ["Vaishnodevi", 23.107, 72.541], ["Chandkheda", 23.106, 72.585], ["Gota", 23.0975, 72.5495],
   ["Vastrapur", 23.0396, 72.5285], ["Navrangpura", 23.0366, 72.5624], ["Satellite", 23.0286, 72.5156],
