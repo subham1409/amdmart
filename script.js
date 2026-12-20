@@ -615,7 +615,7 @@ async function postDialog() {
   const saved = !!(sv && (sv.address || sv.houseNo));
   open(`<div class="sell-h"><button class="sell-back" id="sell-back" type="button" aria-label="Back">${ic("back")}</button><h2>Sell product</h2></div>
     <form id="post-f" class="sell-f" novalidate>
-    <div class="sec"><div class="sec-h"><i>1</i><div><b>Product details</b><small>Tell buyers what you're selling</small></div></div>
+    <div class="sf-sec"><div class="sf-h"><i>1</i><div><b>Product details</b><small>Tell buyers what you're selling</small></div></div>
       <label>Title<input name="title" placeholder="e.g. Engineering Mathematics book" maxlength="100" required></label>
       <div class="row2">
         <label>Category<select name="category">${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label>
@@ -628,18 +628,18 @@ async function postDialog() {
         <div class="pills">${SIZES.map((z) => `<label><input type="radio" name="size" value="${z}"><span>${z}</span></label>`).join("")}</div>
       </div>
     </div>
-    <div class="sec"><div class="sec-h"><i>2</i><div><b>Price</b><small>Set your price</small></div></div>
+    <div class="sf-sec"><div class="sf-h"><i>2</i><div><b>Price</b><small>Set your price</small></div></div>
       <div class="row2">
         <label>Price (₹)<input name="price" type="number" min="0" inputmode="numeric" placeholder="Your price" required></label>
         <label>Original price (₹)<input name="originalPrice" type="number" min="0" inputmode="numeric" placeholder="MRP (optional)"></label>
       </div>
     </div>
-    <div class="sec"><div class="sec-h"><i>3</i><div><b>Photos &amp; description</b><small>Clear photos sell faster</small></div></div>
+    <div class="sf-sec"><div class="sf-h"><i>3</i><div><b>Photos &amp; description</b><small>Clear photos sell faster</small></div></div>
       <label class="up-b"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><b id="up-t">Add photos</b><small>Up to 3 photos</small><input name="images" type="file" accept="image/*" multiple hidden></label>
       <div class="up-p" id="up-p"></div>
       <label>Description<textarea name="description" rows="4" placeholder="Describe your product" maxlength="2000"></textarea></label>
     </div>
-    <div class="sec"><div class="sec-h"><i>4</i><div><b>Pickup address</b><small>Required · buyers never see it</small></div></div>
+    <div class="sf-sec"><div class="sf-h"><i>4</i><div><b>Pickup address</b><small>Required · buyers never see it</small></div></div>
       <small class="hint ${saved ? "" : "hidden"}" id="sv-hint">✅ Filled in from your last listing. Change it if the product is somewhere else.</small>
       <label>Pickup area<select name="area" required><option value="">Select your area</option>${AREAS.map((a) => `<option ${(sv && sv.area ? sv.area : S.loc && S.loc.area) === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
       <button type="button" class="btn ghost" id="sell-loc">Share my current location</button>
@@ -829,13 +829,14 @@ function shipHtml(lines, m) {
   if (!locOk()) return '<p class="hint">Share your location above to see the delivery options.</p>';
   const d = m.del;
   const homeTxt = d.ok ? '' : `<small>${d.why === "seller" ? "Delivery isn't available for this order. Choose free pickup." : "Share your location to see the fee."}</small>`;
-  return `<h4>Delivery option</h4>
-    <label class="opt ${C.ship === "pickup" ? "on" : ""}"><input type="radio" name="ship" data-ship="pickup" ${C.ship === "pickup" ? "checked" : ""}><span><b>Free Pickup from Seller</b><em>₹0</em><small>You collect the product directly from the seller.</small></span></label>
-    <label class="opt ${C.ship === "home" ? "on" : ""} ${d.ok ? "" : "off"}"><input type="radio" name="ship" data-ship="home" ${C.ship === "home" ? "checked" : ""} ${d.ok ? "" : "disabled"}><span><b>Home Delivery via Uber Parcel</b><em>${d.ok ? rs(d.total) : ""}</em>${homeTxt}</span></label>
+  return `<div class="sf-h"><i>${ic("send")}</i><div><b>Delivery option</b><small>Pick up yourself or get it delivered</small></div></div>
+    <label class="opt ship ${C.ship === "pickup" ? "on" : ""}"><input type="radio" name="ship" data-ship="pickup" ${C.ship === "pickup" ? "checked" : ""}><span><b>Free Pickup from Seller</b><em>₹0</em><small>You collect the product directly from the seller.</small></span></label>
+    <label class="opt ship ${C.ship === "home" ? "on" : ""} ${d.ok ? "" : "off"}"><input type="radio" name="ship" data-ship="home" ${C.ship === "home" ? "checked" : ""} ${d.ok ? "" : "disabled"}><span><b>Home Delivery via Uber Parcel</b><em>${d.ok ? rs(d.total) : ""}</em>${homeTxt}</span></label>
     ${C.ship === "home" ? '<p class="hint">Uber Parcel will be booked manually by AMD Mart after order confirmation. Delivery charges may be confirmed before dispatch.</p>' : ""}`;
 }
 function sumHtml(m) {
-  return `<div class="sr"><span>Product total</span><b>${rs(m.total)}</b></div>
+  return `<div class="sf-h"><i>${ic("tag")}</i><div><b>Order summary</b><small>Your final amount</small></div></div>
+    <div class="sr"><span>Product total</span><b>${rs(m.total)}</b></div>
     ${C.promo ? `<div class="sr ok"><span>Promo discount (${esc(C.promo.code)})</span><b>− ${rs(m.disc)}</b></div><div class="sr"><span>Amount after discount</span><b>${rs(m.after)}</b></div>` : ""}
     ${C.ship === "home" && m.del && m.del.ok ? `<div class="sr"><span>Delivery (Uber Parcel)</span><b>${rs(m.fee)}</b></div>` : C.ship === "pickup" ? '<div class="sr"><span>Delivery (free pickup)</span><b>₹0</b></div>' : ""}
     <div class="sr fin"><span>Final payable</span><b>${rs(m.final)}</b></div>`;
@@ -856,7 +857,7 @@ function refreshShip() {
   const sb = $("#ship-box"), su = $("#sum-box");
   if (sb) sb.innerHTML = shipHtml(lines, m);
   if (su) su.innerHTML = C.step === 2 ? sumHtml(m) : sum1Html(m);
-  const bt = $("#bar-t"); if (bt && C.step === 1) bt.textContent = rs(m.after);
+  const bt = $("#bar-t"); if (bt) bt.textContent = rs(C.step === 1 ? m.after : m.final);
 }
 const ADDR_LABELS = ["Home", "Office", "Other"];
 // Step 1 summary (Price Details): MRP, total discounts, order total. Delivery is added in step 2.
@@ -880,7 +881,7 @@ function initAddrChoice() {
 }
 function newAddrHtml() {
   const has = (S.addrs || []).length > 0;
-  return `<div class="cbox"><h4>${has ? "New address" : "Delivery address"} <small>(required)</small></h4>
+  return `<div class="cbox"><div class="sf-h"><i>${ic("pin")}</i><div><b>${has ? "New address" : "Delivery address"}</b><small>Required to place your order</small></div></div>
     <label class="fld">Your area<select id="c-area"><option value="">Select your area</option>${AREAS.map((a) => `<option ${C.area === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
     <button type="button" class="btn ${C.lat != null ? "ghost" : ""}" id="loc-live">${C.lat != null ? "Location shared ✓ (tap to update)" : "Share my current location"}</button>
     ${C.lat != null ? '<small class="cpn-m ok">Location saved. It is used for the delivery fee and sent only to AMD Mart.</small>' : '<small class="cpn-m no">You must share your location to place an order.</small>'}
@@ -896,7 +897,7 @@ function addrBoxHtml() {
   if (S.user && S.addrs === undefined) return '<div class="cbox"><p class="hint">Loading your saved addresses…</p></div>';
   const list = S.addrs || [];
   const saved = list.map((a) => `<label class="opt ${C.addrId === a.id ? "on" : ""}"><input type="radio" name="addr" data-addr="${esc(a.id)}" ${C.addrId === a.id ? "checked" : ""}><span><b>${esc(a.label)}</b><small>${esc([a.houseNo, a.address].filter(Boolean).join(", "))}${a.landmark ? " · " + esc(a.landmark) : ""}</small><small>📍 ${esc(a.area || "")}</small></span><button type="button" class="ci-x" data-adel="${esc(a.id)}">Delete</button></label>`).join("");
-  const chooser = list.length ? `<div class="cbox"><h4>Deliver to</h4>${saved}<label class="opt ${C.addrId === "new" ? "on" : ""}"><input type="radio" name="addr" data-addr="new" ${C.addrId === "new" ? "checked" : ""}><span><b>＋ New address</b><small>Add a different address</small></span></label></div>` : "";
+  const chooser = list.length ? `<div class="cbox"><div class="sf-h"><i>${ic("pin")}</i><div><b>Deliver to</b><small>Choose where to receive your order</small></div></div>${saved}<label class="opt ${C.addrId === "new" ? "on" : ""}"><input type="radio" name="addr" data-addr="new" ${C.addrId === "new" ? "checked" : ""}><span><b>＋ New address</b><small>Add a different address</small></span></label></div>` : "";
   return chooser + (C.addrId === "new" ? newAddrHtml() : "");
 }
 const offPct = (p) => (Number(p.originalPrice) > Number(p.price) ? Math.round((1 - Number(p.price) / Number(p.originalPrice)) * 100) : 0);
@@ -929,10 +930,10 @@ function drawCart() {
   else if (C.step === 2) inner = `
     ${addrBoxHtml()}
     <div class="cbox" id="ship-box">${shipHtml(lines, m)}</div>
-    <div class="cbox slim"><h4>Order instructions <small>(optional)</small></h4><textarea id="c-note" rows="2" maxlength="500" placeholder="Anything the admin should know about this order">${esc(C.note)}</textarea></div>
+    <div class="cbox slim"><div class="sf-h"><i>${ic("chat")}</i><div><b>Order instructions <span class="opt-t">(optional)</span></b></div></div><textarea id="c-note" rows="2" maxlength="500" placeholder="Anything the admin should know about this order">${esc(C.note)}</textarea></div>
     <div class="cbox" id="sum-box">${sumHtml(m)}</div>
-    <button class="btn" id="place-order" type="button">Place Order</button>
-    <p class="hint" style="text-align:center">This sends an order request only. AMD Mart confirms availability and payment with you by phone or WhatsApp.</p>`;
+    <p class="hint s2-note">This sends an order request only. AMD Mart confirms availability and payment with you by phone or WhatsApp.</p>
+    <div class="cart-bar"><div class="cb-t"><small>Final payable</small><b id="bar-t">${rs(m.final)}</b></div><button class="btn" id="place-order" type="button">Place Order</button></div>`;
   else inner = `
     ${lines.map((l) => cartItemHtml(l)).join("")}
     <div class="cbox"><h4>Promo code</h4>
@@ -941,7 +942,7 @@ function drawCart() {
       ${C.promo ? `<small class="cpn-m ok">Promo applied. You save ${rs(C.promo.discount)}.</small>` : ""}</div>
     <div class="cbox pd" id="sum-box">${sum1Html(m)}</div>
     <div class="cart-bar"><div class="cb-t"><small>Order Total</small><b id="bar-t">${rs(m.after)}</b></div><button class="btn" id="to-step2" type="button">Select delivery option →</button></div>`;
-  body.innerHTML = `<div class="sell-h"><button class="sell-back" id="cart-back" type="button" aria-label="Back">${ic("back")}</button><h2>${C.step === 2 && cart.length ? "Delivery details" : "My Cart"}</h2></div><div class="cart-pg${C.step === 1 && lines.length ? " s1" : ""}" id="cart-pg">${inner}</div>`;
+  body.innerHTML = `<div class="sell-h"><button class="sell-back" id="cart-back" type="button" aria-label="Back">${ic("back")}</button><h2>${C.step === 2 && cart.length ? "Delivery details" : "My Cart"}</h2></div><div class="cart-pg${lines.length ? (C.step === 1 ? " s1" : " s2") : ""}" id="cart-pg">${inner}</div>`;
   dlgEl.scrollTop = st; fillDist();
   const back = $("#cart-back");
   if (back) back.onclick = () => { if (C.step === 2) { C.step = 1; dlgEl.scrollTop = 0; drawCart(); } else dlgEl.close(); };

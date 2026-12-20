@@ -761,10 +761,10 @@ dialog.full{overflow-x:hidden}
 .cbox.slim textarea{padding:9px 11px;min-height:0;resize:none;font-size:14px;line-height:1.35}
 /* sell form */
 .sell-f{gap:14px}
-.sec{border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 20px #3542520d}
-.sec-h{display:flex;align-items:center;gap:12px;margin-bottom:2px}
-.sec-h i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#6c7a89,#354252);flex:none}
-.sec-h b{display:block;font-size:15.5px;color:var(--ink)}.sec-h small{display:block;color:var(--g);font-size:12px;font-weight:400;margin-top:1px}
+.sf-sec{border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 20px #3542520d}
+.sf-h{display:flex;justify-content:flex-start;align-items:center;gap:12px;margin-bottom:2px}
+.sf-h i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#6c7a89,#354252);flex:none}
+.sf-h b{display:block;font-size:15.5px;color:var(--ink)}.sf-h small{display:block;color:var(--g);font-size:12px;font-weight:400;margin-top:1px}
 .sell-f .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sell-f .row2>label{min-width:0}
 .sell-f input:not([type=radio]):not([type=file]),.sell-f select,.sell-f textarea{padding:12px 13px;border-radius:12px}
 .sell-f input:not([type=radio]):focus,.sell-f select:focus,.sell-f textarea:focus{border-color:var(--o);outline:0;box-shadow:0 0 0 3px #6c7a8926}
@@ -778,7 +778,26 @@ dialog.full{overflow-x:hidden}
 .card-cart .ic,#add-cart .ic{width:16px;height:16px;flex:none}
 .buy-bar{position:sticky;bottom:0;z-index:4;margin:14px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 22px #3542521c}
 .buy-bar .btn{flex:1;padding:14px 12px}
-@media (prefers-color-scheme:dark){.save-b{background:#14352a;color:#6fe0a6}.cc-p em{color:#4cc481}.cc,.sec{box-shadow:none}.cc-b h5{color:var(--ink)}.cart-bar,.sell-bar,.buy-bar{box-shadow:0 -8px 22px #0006}}
+@media (prefers-color-scheme:dark){.save-b{background:#14352a;color:#6fe0a6}.cc-p em{color:#4cc481}.cc,.sf-sec{box-shadow:none}.cc-b h5{color:var(--ink)}.cart-bar,.sell-bar,.buy-bar{box-shadow:0 -8px 22px #0006}}
+/* ===== Delivery details page (step 2) ===== */
+.cart-pg.s2{min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px);padding-bottom:0;gap:12px}
+.cart-pg.s2 .cbox{border-radius:18px;padding:16px;gap:12px;box-shadow:0 6px 20px #3542520d}
+.cart-pg.s2 .cbox.slim{padding:12px 14px;gap:8px}
+.cart-pg .sf-h i .ic{width:16px;height:16px}
+.cart-pg .sf-h{gap:11px}.cart-pg .sf-h i{width:32px;height:32px}
+.cart-pg .opt{align-items:center;gap:12px;padding:13px 14px;border-radius:14px;transition:border-color .15s,background .15s,box-shadow .15s}
+.cart-pg .opt input[type=radio]{-webkit-appearance:none;appearance:none;width:20px;height:20px;margin:0;border:2px solid var(--line);border-radius:50%;background:transparent;flex:none;transition:border-width .12s,border-color .12s}
+.cart-pg .opt input[type=radio]:checked{border:6px solid var(--o)}
+.cart-pg .opt.on{border-color:var(--o);background:#6c7a8912;box-shadow:0 4px 14px #35425214}
+.cart-pg .opt b{font-size:14.5px;color:var(--ink)}
+.opt.ship span{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 10px}
+.opt.ship span small{grid-column:1/-1}
+.opt.ship em{padding:3px 10px;border-radius:999px;background:var(--o2);color:var(--ink);font-size:13px}
+.cart-pg.s2 .sr{font-size:14.5px}
+.cart-pg.s2 #sum-box .sr.fin{border-top:1px dashed var(--line);padding-top:10px;margin-top:2px;font-size:17px}
+.s2-note{text-align:center;margin:0 6px 6px;line-height:1.4}
+@media (prefers-color-scheme:dark){.cart-pg.s2 .cbox{box-shadow:none}.cart-pg .opt.on{background:#a9b8c814;box-shadow:none}}
+.opt-t{font-weight:400;color:var(--g);font-size:12.5px}.cbox.slim .sf-h{margin-bottom:0}.cbox.slim .sf-h i{width:28px;height:28px}
 </style>
 <div id="ck" role="dialog" aria-live="polite" aria-label="Cookie notice">
   <div class="ck-b">
