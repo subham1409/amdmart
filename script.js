@@ -867,8 +867,7 @@ function sum1Html(m) {
     <div class="sr"><span>Product Price</span><b>${rs(m.mrp)}</b></div>
     ${td > 0 ? `<div class="sr ok"><span>Total Discounts</span><b>− ${rs(td)}</b></div>` : ""}
     <div class="sr fin"><span>Order Total</span><b>${rs(m.after)}</b></div>
-    ${td > 0 ? `<div class="save-b">${ic("tag")}Yay! Your total discount is ${rs(td)}</div>` : ""}
-    <p class="hint">Pickup from the seller is free. Delivery, if you choose it, is added in the next step.</p>`;
+    ${td > 0 ? `<div class="save-b">${ic("tag")}Yay! Your total discount is ${rs(td)}</div>` : ""}`;
 }
 function applyAddr(a) {
   C.addrId = a.id; C.house = a.houseNo || ""; C.address = a.address || ""; C.landmark = a.landmark || ""; C.area = a.area || "";

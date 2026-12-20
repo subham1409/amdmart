@@ -65,6 +65,22 @@ Thank you!
 AMD Mart Team`
 };
 const WA_ICON = '<svg viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M16.04 5.33A10.6 10.6 0 0 0 6.9 21.2L5.33 26.67l5.6-1.47a10.6 10.6 0 1 0 5.1-19.87zm0 19.4a8.8 8.8 0 0 1-4.5-1.23l-.32-.19-3.32.87.89-3.24-.21-.33a8.8 8.8 0 1 1 7.46 4.12zm4.83-6.6c-.27-.13-1.57-.78-1.81-.87-.24-.09-.42-.13-.6.13-.17.27-.69.87-.84 1.05-.16.18-.31.2-.58.07-.26-.13-1.12-.41-2.13-1.31-.79-.7-1.32-1.57-1.47-1.83-.15-.27-.02-.41.12-.54.12-.12.27-.31.4-.47.13-.16.18-.27.27-.45.09-.18.04-.33-.02-.47-.07-.13-.6-1.45-.82-1.98-.21-.52-.43-.45-.6-.46h-.51c-.18 0-.47.07-.71.33-.24.27-.93.91-.93 2.22s.95 2.57 1.09 2.75c.13.18 1.87 2.86 4.54 4.01.63.27 1.13.44 1.52.56.64.2 1.22.17 1.68.1.51-.08 1.57-.64 1.79-1.26.22-.62.22-1.15.15-1.26-.06-.11-.24-.18-.51-.31z"/></svg>';
+// Messages for the WhatsApp icons on an order card (short, bold labels use WhatsApp's *text* style).
+const WA_ORDER = {
+  buyer: (name, product, type) => `Hello ${name}! 👋
+We're contacting you from *AMD Mart*.
+
+You ordered: *${product}*
+Delivery option: *${type === "home" ? "Uber Parcel (home delivery)" : "Manual take-away (collect from seller)"}*
+
+Should we confirm your order? And when should we arrange the ${type === "home" ? "delivery" : "pickup"}?`,
+  seller: (name, product, type) => `Hello ${name}! 👋
+We're contacting you from *AMD Mart*.
+
+Your product *${product}* has received an order.
+
+Can you confirm that it's available, and when should we arrange the ${type === "home" ? "delivery" : "pickup"}?`
+};
 // role: "seller" | "buyer". Always renders something so the layout stays consistent.
 function waButton(phone, role, product) {
   const label = role === "seller" ? "seller" : "buyer";
@@ -145,17 +161,17 @@ function reqPrices(r, p) {
 const openOrders = new Set();
 document.addEventListener("toggle", (e) => { const d = e.target; if (d && d.dataset && d.dataset.oid) { if (d.open) openOrders.add(d.dataset.oid); else openOrders.delete(d.dataset.oid); } }, true);
 // Round WhatsApp button: opens the person's chat directly.
-function waIcon(phone, role, product) {
+function waIcon(phone, role, product, name, type) {
   const num = waNumber(phone);
   if (!num) return `<span class="wa-i off" title="No valid phone number on file" aria-label="No WhatsApp number">${WA_ICON}</span>`;
   const title = product && String(product).trim() ? String(product).trim() : "the product";
-  const url = `https://wa.me/${num}?text=${encodeURIComponent(WA_MSG[role](title))}`;
+  const url = `https://wa.me/${num}?text=${encodeURIComponent(WA_ORDER[role](String(name || "").trim() || "there", title, type))}`;
   return `<a class="wa-i" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" title="Chat on WhatsApp (${esc(phone)})">${WA_ICON}</a>`;
 }
 // One side of an order (buyer or seller): name, university, WhatsApp, area, address, map.
-function party(title, name, college, phone, role, product, area, addr, map, extra) {
+function party(title, name, college, phone, role, product, area, addr, map, extra, ship) {
   return `<div class="pp"><h4>${title}</h4>
-    <div class="pp-n"><b>${esc(name)}</b>${waIcon(phone, role, product)}</div>
+    <div class="pp-n"><b>${esc(name)}</b>${waIcon(phone, role, product, name, ship)}</div>
     ${college ? `<small class="pp-u">🎓 ${esc(college)}</small>` : ""}
     <small>📍 ${esc(area || "—")}</small>
     <small>🏠 ${addr ? addr : "Address not given"}</small>
@@ -185,7 +201,7 @@ function orderCard(o) {
     const addr = [pv.houseNo, pv.address].filter(Boolean).map(esc).join(", ") + (pv.landmark ? ` <em>(Landmark: ${esc(pv.landmark)})</em>` : "");
     return party(bySeller.size > 1 ? `Seller ${n + 1}` : "Seller", nameOf(sid), u.college, u.phone, "seller", list.map((x) => x.it.title).join(", "),
       src.it.area || src.p.area || src.p.location, addr, mapUrl(src.p.lat, src.p.lng),
-      bySeller.size > 1 ? `<small class="pp-u">📦 ${esc(list.map((x) => x.it.title).join(", "))}</small>` : "");
+      bySeller.size > 1 ? `<small class="pp-u">📦 ${esc(list.map((x) => x.it.title).join(", "))}</small>` : "", o.deliveryType);
   }).join("");
   const baddr = [a.houseNo, a.address].filter(Boolean).map(esc).join(", ") + (a.landmark ? ` <em>(Landmark: ${esc(a.landmark)})</em>` : "");
   return `<details class="order ord-d" data-oid="${o.id}"${openOrders.has(o.id) ? " open" : ""}><summary>
@@ -194,7 +210,7 @@ function orderCard(o) {
     <div class="o-items">${rows}</div>
     <div class="o-sum"><b>${money(o.finalTotal)}</b><span class="o-more"><span class="m-o">View full order</span><span class="m-c">Hide details</span> ▾</span></div></summary>
     <div class="o-body">
-    <div class="o-people">${party("Buyer", nameOf(o.buyerId, o.buyerName), buyer.college, buyer.phone, "buyer", first, a.area, baddr, mapUrl(a.lat, a.lng), a.label ? `<small class="pp-u">🏷 ${esc(a.label)} address</small>` : "")}${sellers}</div>
+    <div class="o-people">${party("Buyer", nameOf(o.buyerId, o.buyerName), buyer.college, buyer.phone, "buyer", items.map((it) => it.title).join(", ") || first, a.area, baddr, mapUrl(a.lat, a.lng), a.label ? `<small class="pp-u">🏷 ${esc(a.label)} address</small>` : "", o.deliveryType)}${sellers}</div>
     ${o.note ? `<p class="o-msg"><small>“${esc(o.note)}”</small></p>` : ""}
     <div class="prices">
       <span><em>Seller's price${knownAll ? "" : " (some unknown)"}</em><b>${money(sellerSum)}</b></span>
