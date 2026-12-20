@@ -344,7 +344,7 @@ function card(p) {
     <div class="info"><div class="t">${esc(p.title)}</div>
     <div class="price">₹${Number(p.price).toLocaleString("en-IN")}${p.originalPrice > p.price ? `<s>₹${Number(p.originalPrice).toLocaleString("en-IN")}</s>` : ""}</div>
     <div class="loc">${ic("pin")}<span class="lt">${esc(p.area || p.location || "Ahmedabad")}</span>${(p._dd ?? p._d) != null ? `<span class="dist">${(p._dd ?? p._d) === 0 ? "Same area" : "≈ " + fmtDist(p._dd ?? p._d)}</span>` : ""}</div>
-    ${p.status === "sold" || (S.user && S.user.uid === p.sellerId) ? "" : `<button type="button" class="btn sm card-cart" data-addcart="${p.id}">${cart.some((x) => x.id === p.id) ? "Added ✓" : "Add to Cart"}</button>`}</div></div>`;
+    ${p.status === "sold" || (S.user && S.user.uid === p.sellerId) ? "" : `<button type="button" class="btn sm card-cart" data-addcart="${p.id}">${ic("cart")}${cart.some((x) => x.id === p.id) ? "Added ✓" : "Add to Cart"}</button>`}</div></div>`;
 }
 function renderCats() {
   applyTheme();
@@ -606,32 +606,41 @@ const CLOTH_CATS = ["shoes-clothes", "traditional"];   // categories that ask fo
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let LOGO_URL = "https://i.ibb.co/ZjRGmBD/AF103-CA5-4-CB5-4-D15-B242-0-BDD68-AA7888.jpg";
+let pickupCache = null;   // last pickup address, kept so the Sell form can open instantly
 async function postDialog() {
   if (!need()) return;
-  if (!(await getMyPhone())) return phoneDialog(postDialog);
   const cats = S.cats.filter((c) => c.id !== "hot-deals");
   if (!cats.length) return toast("No categories yet — ask admin to set them up.");
-  let sv = null;   // last pickup address this seller used, so they don't type it again
-  try { sv = await getPickupAddress(); } catch (_) {}
+  const sv = pickupCache;   // last pickup address this seller used (fresh copy is loaded in the background below)
   const saved = !!(sv && (sv.address || sv.houseNo));
   open(`<div class="sell-h"><button class="sell-back" id="sell-back" type="button" aria-label="Back">${ic("back")}</button><h2>Sell product</h2></div>
-    <form id="post-f" class="sell-f">
-    <label>Title<input name="title" placeholder="e.g. Engineering Mathematics book" maxlength="100" required></label>
-    <label>Category<select name="category">${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label>
-    <div id="cloth-box" class="cloth hidden">
-      <b>For whom?</b>
-      <div class="pills"><label><input type="radio" name="gender" value="Male"><span>Male</span></label><label><input type="radio" name="gender" value="Female"><span>Female</span></label></div>
-      <b>Size</b>
-      <div class="pills">${SIZES.map((z) => `<label><input type="radio" name="size" value="${z}"><span>${z}</span></label>`).join("")}</div>
+    <form id="post-f" class="sell-f" novalidate>
+    <div class="sec"><div class="sec-h"><i>1</i><div><b>Product details</b><small>Tell buyers what you're selling</small></div></div>
+      <label>Title<input name="title" placeholder="e.g. Engineering Mathematics book" maxlength="100" required></label>
+      <div class="row2">
+        <label>Category<select name="category">${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label>
+        <label>Condition<select name="condition"><option>Used</option><option>Like New</option><option>New</option></select></label>
+      </div>
+      <div id="cloth-box" class="cloth hidden">
+        <b>For whom?</b>
+        <div class="pills"><label><input type="radio" name="gender" value="Male"><span>Male</span></label><label><input type="radio" name="gender" value="Female"><span>Female</span></label></div>
+        <b>Size</b>
+        <div class="pills">${SIZES.map((z) => `<label><input type="radio" name="size" value="${z}"><span>${z}</span></label>`).join("")}</div>
+      </div>
     </div>
-    <label>Price (₹)<input name="price" type="number" min="0" placeholder="Your price" required></label>
-    <label>Original price (₹, optional)<input name="originalPrice" type="number" min="0" placeholder="MRP / new price"></label>
-    <label>Condition<select name="condition"><option>Used</option><option>Like New</option><option>New</option></select></label>
-    <label>Description<textarea name="description" rows="4" placeholder="Describe your product" maxlength="2000"></textarea></label>
-    <label>Photos (up to 3)<input name="images" type="file" accept="image/*" multiple></label>
-    <div class="cloth addr-box">
-      <b>Pickup address <small style="font-weight:400">(required)</small></b>
-      ${saved ? '<small class="hint">✅ Filled in from your last listing. Change it if the product is somewhere else.</small>' : ""}
+    <div class="sec"><div class="sec-h"><i>2</i><div><b>Price</b><small>Set your price</small></div></div>
+      <div class="row2">
+        <label>Price (₹)<input name="price" type="number" min="0" inputmode="numeric" placeholder="Your price" required></label>
+        <label>Original price (₹)<input name="originalPrice" type="number" min="0" inputmode="numeric" placeholder="MRP (optional)"></label>
+      </div>
+    </div>
+    <div class="sec"><div class="sec-h"><i>3</i><div><b>Photos &amp; description</b><small>Clear photos sell faster</small></div></div>
+      <label class="up-b"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><b id="up-t">Add photos</b><small>Up to 3 photos</small><input name="images" type="file" accept="image/*" multiple hidden></label>
+      <div class="up-p" id="up-p"></div>
+      <label>Description<textarea name="description" rows="4" placeholder="Describe your product" maxlength="2000"></textarea></label>
+    </div>
+    <div class="sec"><div class="sec-h"><i>4</i><div><b>Pickup address</b><small>Required · buyers never see it</small></div></div>
+      <small class="hint ${saved ? "" : "hidden"}" id="sv-hint">✅ Filled in from your last listing. Change it if the product is somewhere else.</small>
       <label>Pickup area<select name="area" required><option value="">Select your area</option>${AREAS.map((a) => `<option ${(sv && sv.area ? sv.area : S.loc && S.loc.area) === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
       <button type="button" class="btn ghost" id="sell-loc">Share my current location</button>
       <small class="hint" id="sell-loc-m">We only get your approximate location, not your exact address.</small>
@@ -640,11 +649,29 @@ async function postDialog() {
       <label>Landmark <small style="font-weight:400">(optional)</small><input name="landmark" maxlength="100" placeholder="E.g. near Apollo hospital" autocomplete="off" value="${esc(sv && sv.landmark)}"></label>
       <small class="hint">🔒 Buyers will never see your address. Only the AMD Mart admin can see it, to arrange pickup.</small>
     </div>
-    <button class="btn" id="post-btn">Publish</button></form>`, true);
+    <div class="sell-bar"><button class="btn" id="post-btn">Publish</button></div></form>`, true);
   dlgEl.scrollTop = 0;
   if (!histPushed) { try { history.pushState({ d: 1 }, ""); histPushed = true; } catch (_) {} }
   $("#sell-back").onclick = () => dlgEl.close();
   const f = $("#post-f");
+  // The slow checks run after the form is already on screen
+  if (!(S.me && S.me.phone)) getMyPhone().then((ph) => { if (ph) S.me = { ...S.me, phone: ph }; else if ($("#post-f") === f) phoneDialog(postDialog); }).catch(() => {});
+  f.area.addEventListener("change", () => (f.area.dataset.t = "1"));
+  getPickupAddress().then((a) => {
+    pickupCache = a;
+    if (!a || $("#post-f") !== f) return;
+    const fill = (n, v) => { if (v && f[n] && !f[n].value.trim()) f[n].value = v; };
+    fill("houseNo", a.houseNo); fill("address", a.address); fill("landmark", a.landmark);
+    if (a.area && !f.area.dataset.t && AREAS.some((x) => x.name === a.area)) f.area.value = a.area;
+    if (a.address || a.houseNo) $("#sv-hint")?.classList.remove("hidden");
+  }).catch(() => {});
+  const upP = $("#up-p"), upT = $("#up-t");
+  f.images.onchange = () => {
+    let fl = [...f.images.files];
+    if (fl.length > 3) { try { const dt = new DataTransfer(); fl.slice(0, 3).forEach((x) => dt.items.add(x)); f.images.files = dt.files; } catch (_) {} fl = fl.slice(0, 3); toast("Only the first 3 photos are used."); }
+    upP.innerHTML = ""; upT.textContent = fl.length ? `${fl.length} photo${fl.length > 1 ? "s" : ""} selected (tap to change)` : "Add photos";
+    fl.forEach((x) => { const im = new Image(); im.alt = ""; im.src = URL.createObjectURL(x); im.onload = () => URL.revokeObjectURL(im.src); upP.appendChild(im); });
+  };
   const syncCloth = () => {
     const on = CLOTH_CATS.includes(f.category.value);
     $("#cloth-box").classList.toggle("hidden", !on);
@@ -663,6 +690,7 @@ async function postDialog() {
       let best = null, bd = Infinity;
       for (const a of AREAS) { const d = haversine(pos.coords.latitude, pos.coords.longitude, a.lat, a.lng); if (d < bd) { bd = d; best = a; } }
       if (best) f.area.value = best.name;   // nearest known area (you can still change it)
+      f.querySelectorAll('.f-err[data-f="loc"]').forEach((x) => x.remove());
       locBtn.disabled = false; locBtn.textContent = "Location shared ✓ (tap to update)";
       locMsg.textContent = best ? `Nearest area: ${best.name} (approximate). Change the area above if it is wrong.` : "Approximate location saved.";
     }, () => {
@@ -670,16 +698,41 @@ async function postDialog() {
       toast("Please allow location access (browser settings) to sell a product.");
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   };
+  // Missing info is shown in red under the field, and the page scrolls to the first one
+  const flag = (el, msg, pills) => {
+    const m = document.createElement("small");
+    m.className = "f-err"; m.setAttribute("role", "alert"); m.dataset.f = el.name || "loc"; m.textContent = msg;
+    if (pills) { pills.classList.add("bad"); pills.insertAdjacentElement("afterend", m); }
+    else if (el === locBtn) locMsg.insertAdjacentElement("afterend", m);
+    else { el.classList.add("bad"); el.closest("label").appendChild(m); }
+    return el;
+  };
+  const unflag = (e) => {
+    const n = e.target.name || "loc";
+    f.querySelectorAll(`.f-err[data-f="${n}"]`).forEach((x) => x.remove());
+    e.target.classList.remove("bad"); e.target.closest(".pills")?.classList.remove("bad");
+  };
+  f.addEventListener("input", unflag); f.addEventListener("change", unflag);
   f.onsubmit = safe(async (e) => {
     e.preventDefault();
+    f.querySelectorAll(".f-err").forEach((x) => x.remove());
+    f.querySelectorAll(".bad").forEach((x) => x.classList.remove("bad"));
     const d = Object.fromEntries(new FormData(f));
-    const ar = AREAS.find((x) => x.name === d.area);
-    if (!ar) throw new Error("Please choose a pickup area.");
-    if (CLOTH_CATS.includes(d.category) && !d.gender) throw new Error("Please choose Male or Female.");
-    if (!CLOTH_CATS.includes(d.category)) { delete d.gender; delete d.size; }
-    if (!String(d.houseNo || "").trim()) throw new Error("Please enter your flat / house no.");
-    if (!String(d.address || "").trim()) throw new Error("Please enter your full address.");
-    if (!sellLoc) throw new Error("Please share your current location first.");
+    const cloth = CLOTH_CATS.includes(d.category), bad = [];
+    if (!String(d.title || "").trim()) bad.push(flag(f.title, "Please enter a title."));
+    if (d.price === "" || !(Number(d.price) >= 0)) bad.push(flag(f.price, "Please enter your price."));
+    if (cloth && !d.gender) bad.push(flag(f.gender[0], "Please choose Male or Female.", f.gender[0].closest(".pills")));
+    if (!AREAS.some((x) => x.name === d.area)) bad.push(flag(f.area, "Please choose your pickup area."));
+    if (!sellLoc) bad.push(flag(locBtn, "Please tap “Share my current location”."));
+    if (!String(d.houseNo || "").trim()) bad.push(flag(f.houseNo, "Please enter your flat / house no."));
+    if (!String(d.address || "").trim()) bad.push(flag(f.address, "Please enter your full address."));
+    if (bad.length) {
+      const el = bad[0];
+      (el.closest(".pills") || el.closest("label") || el).scrollIntoView({ block: "center", behavior: "smooth" });
+      try { el.focus({ preventScroll: true }); } catch (_) {}
+      return;
+    }
+    if (!cloth) { delete d.gender; delete d.size; }
     d.lat = sellLoc.lat; d.lng = sellLoc.lng;
     $("#post-btn").disabled = true;
     const ov = publishOverlay();
@@ -718,7 +771,7 @@ function renderCartFab() {
 function saveCart() {
   try { localStorage.setItem("amd_cart", JSON.stringify(cart)); } catch (_) {}
   renderCartFab();
-  document.querySelectorAll("[data-addcart]").forEach((b) => { b.textContent = cart.some((x) => x.id === b.dataset.addcart) ? "Added ✓" : "Add to Cart"; });
+  document.querySelectorAll("[data-addcart]").forEach((b) => { b.innerHTML = ic("cart") + (cart.some((x) => x.id === b.dataset.addcart) ? "Added ✓" : "Add to Cart"); });
 }
 function addToCart(id) {
   if (cart.some((x) => x.id === id)) return false;   // one of each product only
@@ -767,7 +820,8 @@ function cartMoney(lines) {
   const total = cartTotal(lines), disc = C.promo ? C.promo.discount : 0, after = total - disc;
   const del = locOk() ? deliveryCalc(lines) : null;
   const fee = C.ship === "home" && del && del.ok ? del.total : 0;
-  return { total, disc, after, del, fee, final: after + fee };
+  const mrp = lines.reduce((t, l) => t + Math.max(Number(l.p.originalPrice) || 0, Number(l.p.price)), 0);
+  return { total, disc, after, del, fee, final: after + fee, mrp, save: mrp - total };
 }
 const mapsLink = () => `https://www.google.com/maps?q=${C.lat},${C.lng}`;
 
@@ -802,13 +856,17 @@ function refreshShip() {
   const sb = $("#ship-box"), su = $("#sum-box");
   if (sb) sb.innerHTML = shipHtml(lines, m);
   if (su) su.innerHTML = C.step === 2 ? sumHtml(m) : sum1Html(m);
+  const bt = $("#bar-t"); if (bt && C.step === 1) bt.textContent = rs(m.after);
 }
 const ADDR_LABELS = ["Home", "Office", "Other"];
-// Step 1 summary: items + promo only. Delivery is added in step 2.
+// Step 1 summary (Price Details): MRP, total discounts, order total. Delivery is added in step 2.
 function sum1Html(m) {
-  return `<div class="sr"><span>Product total</span><b>${rs(m.total)}</b></div>
-    ${C.promo ? `<div class="sr ok"><span>Promo discount (${esc(C.promo.code)})</span><b>− ${rs(m.disc)}</b></div>` : ""}
-    <div class="sr fin"><span>Final price</span><b>${rs(m.after)}</b></div>
+  const n = cartCount(), td = m.save + m.disc;
+  return `<h4>Price Details (${n} Item${n === 1 ? "" : "s"})</h4>
+    <div class="sr"><span>Product Price</span><b>${rs(m.mrp)}</b></div>
+    ${td > 0 ? `<div class="sr ok"><span>Total Discounts</span><b>− ${rs(td)}</b></div>` : ""}
+    <div class="sr fin"><span>Order Total</span><b>${rs(m.after)}</b></div>
+    ${td > 0 ? `<div class="save-b">${ic("tag")}Yay! Your total discount is ${rs(td)}</div>` : ""}
     <p class="hint">Pickup from the seller is free. Delivery, if you choose it, is added in the next step.</p>`;
 }
 function applyAddr(a) {
@@ -841,6 +899,16 @@ function addrBoxHtml() {
   const chooser = list.length ? `<div class="cbox"><h4>Deliver to</h4>${saved}<label class="opt ${C.addrId === "new" ? "on" : ""}"><input type="radio" name="addr" data-addr="new" ${C.addrId === "new" ? "checked" : ""}><span><b>＋ New address</b><small>Add a different address</small></span></label></div>` : "";
   return chooser + (C.addrId === "new" ? newAddrHtml() : "");
 }
+const offPct = (p) => (Number(p.originalPrice) > Number(p.price) ? Math.round((1 - Number(p.price) / Number(p.originalPrice)) * 100) : 0);
+function cartItemHtml(l) {
+  const p = l.p, off = offPct(p), id = esc(l.id);
+  const chips = [p.condition || "Used", p.gender, p.size && "Size: " + p.size].filter(Boolean);
+  return `<div class="cc"><div class="cc-top"><img src="${esc(p.thumb || "")}" alt="${esc(p.title)}">
+    <div class="cc-b"><h5>${esc(p.title)}</h5>
+      <div class="cc-p"><b>${rs(p.price)}</b>${off ? `<s>${rs(p.originalPrice)}</s><em>${off}% Off</em>` : ""}</div>
+      <div class="cc-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div></div></div>
+    <div class="cc-acts"><button type="button" data-cwish="${id}">${ic("heart")}Move to Wishlist</button><button type="button" data-crm="${id}"><span aria-hidden="true">✕</span>Remove</button></div></div>`;
+}
 function drawCart() {
   const lines = cartLines(), body = $("#dlg-body");
   if (!body) return;
@@ -861,21 +929,19 @@ function drawCart() {
   else if (C.step === 2) inner = `
     ${addrBoxHtml()}
     <div class="cbox" id="ship-box">${shipHtml(lines, m)}</div>
-    <div class="cbox"><h4>Order instructions <small>(optional)</small></h4><textarea id="c-note" rows="3" maxlength="500" placeholder="Anything the admin should know about this order">${esc(C.note)}</textarea></div>
+    <div class="cbox slim"><h4>Order instructions <small>(optional)</small></h4><textarea id="c-note" rows="2" maxlength="500" placeholder="Anything the admin should know about this order">${esc(C.note)}</textarea></div>
     <div class="cbox" id="sum-box">${sumHtml(m)}</div>
     <button class="btn" id="place-order" type="button">Place Order</button>
     <p class="hint" style="text-align:center">This sends an order request only. AMD Mart confirms availability and payment with you by phone or WhatsApp.</p>`;
   else inner = `
-    <div class="cbox">${lines.map((l) => `<div class="ci"><img src="${esc(l.p.thumb || "")}" alt="${esc(l.p.title)}"><div class="ci-b"><b>${esc(l.p.title)}</b><span>${rs(l.p.price)}</span><small class="ci-d" data-dist="${esc(l.id)}"></small></div>
-      <button type="button" class="ci-x" data-crm="${esc(l.id)}">Remove</button></div>`).join("")}
-      <div class="sr fin"><span>Total product amount</span><b>${rs(m.total)}</b></div></div>
+    ${lines.map((l) => cartItemHtml(l)).join("")}
     <div class="cbox"><h4>Promo code</h4>
       <div class="cpn"><input id="c-promo" value="${esc(C.promo ? C.promo.code : C.promoText)}" placeholder="Enter promo code" autocomplete="off" autocapitalize="characters" maxlength="20" ${C.promo ? "readonly" : ""}>
       ${C.promo ? '<button type="button" class="btn ghost sm" id="promo-x">Remove</button>' : '<button type="button" class="btn ghost sm" id="promo-v">Verify Promo Code</button>'}</div>
       ${C.promo ? `<small class="cpn-m ok">Promo applied. You save ${rs(C.promo.discount)}.</small>` : ""}</div>
-    <div class="cbox" id="sum-box">${sum1Html(m)}</div>
-    <button class="btn" id="to-step2" type="button">Select delivery option →</button>`;
-  body.innerHTML = `<div class="sell-h"><button class="sell-back" id="cart-back" type="button" aria-label="Back">${ic("back")}</button><h2>${C.step === 2 && cart.length ? "Delivery details" : "My Cart"}</h2></div><div class="cart-pg" id="cart-pg">${inner}</div>`;
+    <div class="cbox pd" id="sum-box">${sum1Html(m)}</div>
+    <div class="cart-bar"><div class="cb-t"><small>Order Total</small><b id="bar-t">${rs(m.after)}</b></div><button class="btn" id="to-step2" type="button">Select delivery option →</button></div>`;
+  body.innerHTML = `<div class="sell-h"><button class="sell-back" id="cart-back" type="button" aria-label="Back">${ic("back")}</button><h2>${C.step === 2 && cart.length ? "Delivery details" : "My Cart"}</h2></div><div class="cart-pg${C.step === 1 && lines.length ? " s1" : ""}" id="cart-pg">${inner}</div>`;
   dlgEl.scrollTop = st; fillDist();
   const back = $("#cart-back");
   if (back) back.onclick = () => { if (C.step === 2) { C.step = 1; dlgEl.scrollTop = 0; drawCart(); } else dlgEl.close(); };
@@ -913,6 +979,12 @@ async function cartClick(e) {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "cart-shop") { dlgEl.close(); show("explore"); return; }
   if (t.id === "to-step2") { if (!cartLines().length) return toast("Your cart is empty."); C.step = 2; dlgEl.scrollTop = 0; drawCart(); return; }
+  if (t.dataset.cwish) {
+    if (!need()) return;
+    const id = t.dataset.cwish;
+    if (!S.favs.includes(id)) await toggleFavourite(id);
+    cart = cart.filter((x) => x.id !== id); C.promo = null; saveCart(); drawCart(); toast("Moved to wishlist"); return;
+  }
   if (t.dataset.crm) { cart = cart.filter((x) => x.id !== t.dataset.crm); C.promo = null; saveCart(); drawCart(); return; }
   if (t.dataset.adel) {
     e.preventDefault();
@@ -1025,7 +1097,7 @@ async function detail(id) {
     </div>
     ${own ? `<div class="act" style="display:flex;gap:8px"><button class="btn" id="d-sold" ${p.status === "sold" ? "disabled" : ""}>Mark sold</button><button class="btn red" id="d-del">Delete</button></div>`
       : p.status === "sold" ? "<p><b>This item is sold.</b></p>"
-      : `${myReq ? `<div class="row" id="my-req">${myReqHtml(myReq)}</div>` : ""}<div class="act" style="display:flex;gap:8px"><button class="btn" id="add-cart" type="button">Add to Cart</button><button class="btn ghost hidden" id="view-cart" type="button">View cart</button></div>`}
+      : `${myReq ? `<div class="row" id="my-req">${myReqHtml(myReq)}</div>` : ""}<div class="act buy-bar" style="display:flex;gap:8px"><button class="btn" id="add-cart" type="button">${ic("cart")}Add to Cart</button><button class="btn ghost hidden" id="view-cart" type="button">View cart</button></div>`}
     <h4 class="more-h">More in ${esc(catName(p.category))}</h4>
     <div id="more-list" class="grid">${moreHtml(p)}</div></div>`, true);
   dlgEl.scrollTop = 0;
@@ -1043,7 +1115,7 @@ async function detail(id) {
     $("#d-del").onclick = safe(async () => { if (confirm("Delete this listing?")) { await deleteProduct(id); $("#dlg").close(); toast("Deleted"); } });
   } else if ($("#add-cart")) {
     const ab = $("#add-cart"), vb = $("#view-cart");
-    const sync = () => { const q = cart.some((x) => x.id === id); ab.textContent = q ? "Added to cart ✓" : "Add to Cart"; ab.disabled = q; vb.classList.toggle("hidden", !q); };
+    const sync = () => { const q = cart.some((x) => x.id === id); ab.innerHTML = ic("cart") + (q ? "Added to cart ✓" : "Add to Cart"); ab.disabled = q; vb.classList.toggle("hidden", !q); };
     ab.onclick = () => { if (addToCart(id)) toast("Added to cart"); sync(); };
     vb.onclick = () => cartPage();
     sync();
